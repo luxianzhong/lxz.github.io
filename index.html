@@ -1,0 +1,7136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>综合知识答题系统</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .question-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .question-number {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .question-text {
+            font-size: 18px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .options-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .option-btn {
+            padding: 12px 15px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            font-size: 16px;
+            position: relative;
+        }
+
+        .option-btn:hover {
+            background: #f9f9f9;
+        }
+
+        .option-btn.selected {
+            background-color: #e3f2fd;
+            border-color: #2196F3;
+        }
+
+        .correct-answer {
+            background-color: #4CAF50 !important;
+            color: white;
+            border-color: #4CAF50;
+        }
+
+        .wrong-answer {
+            background-color: #F44336 !important;
+            color: white;
+            border-color: #F44336;
+        }
+
+        .result-message {
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+        }
+
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+        }
+
+        .action-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background-color: #337ab7;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #286090;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        .show-answer .option-btn.correct-answer::after {
+            content: " &#10004;";
+            float: right;
+            color: white;
+        }
+
+        .show-answer .option-btn.wrong-answer::after {
+            content: " ✘";
+            float: right;
+            color: white;
+        }
+
+        @media (max-width: 480px) {
+            .options-container {
+                grid-template-columns: 1fr;
+            }
+            .btn {
+                padding: 8px 15px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="question-header">
+            <span class="question-number">第 <span id="current-index">1</span> 题 / <span id="total-count">10</span></span>
+            <span id="score">得分: 0</span>
+        </div>
+        <div class="question-text" id="question-text"></div>
+        <div class="options-container" id="options-container"></div>
+        <div class="result-message" id="result-message" style="display: none;"></div>
+        <div class="action-buttons">
+            <button class="btn btn-secondary" id="prev-btn" onclick="prevQuestion()">上一题</button>
+            <button class="btn btn-primary" id="confirm-btn" onclick="confirmAnswer()">确定</button>
+            <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()">下一题</button>
+            <button class="btn btn-secondary" id="show-answer-btn" onclick="toggleAnswer()">查看答案</button>
+        </div>
+    </div>
+
+    <!-- 配置面板 -->
+    <div class="card" style="margin-bottom: 20px;">
+        <h3>测试配置</h3>
+        <label for="question-count">选择题目数量：</label>
+        <select id="question-count" onchange="resetTest()">
+            <option value="10">10道</option>
+            <option value="20">20道</option>
+            <option value="50">50道</option>
+            <option value="100">100道</option>
+        </select>
+        <button class="btn btn-primary" style="margin-left: 10px;" onclick="startTest()">开始测试</button>
+    </div>
+
+    <script>
+        // 题库数据（已预处理）
+        const questions = [
+  {
+    "id": 1,
+    "type": "单选题",
+    "question": "根据水泵的工作原理可以将水泵分为（       ）、容积泵和其他类型泵三大类",
+    "options": [
+      "轴流泵",
+      "混流泵",
+      "叶片泵",
+      "射流泵"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 2,
+    "type": "单选题",
+    "question": "叶片泵中哪一种泵适用流量扬程范围最广（       ）",
+    "options": [
+      "离心泵",
+      "轴流泵",
+      "其他类型泵",
+      "容积泵"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 3,
+    "type": "单选题",
+    "question": "型号为IS200-125-250B的水泵是哪种类型泵（       ）",
+    "options": [
+      "轴流泵",
+      "离心泵",
+      "混流泵",
+      "往复泵"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 4,
+    "type": "单选题",
+    "question": "水泵型号为IS200-125-250B，其中150代表的是（       ）",
+    "options": [
+      "扬程",
+      "泵进口直径",
+      "泵出口直径",
+      "泵的比转速"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 5,
+    "type": "单选题",
+    "question": "某厂日供水35万立方米，日用电量为48440kWh，平均扬程为0.4MPa，则该厂综合单位单耗为（      ）",
+    "options": [
+      "138.4kWH/kM³",
+      "138.4kWH/kM³.MPa",
+      "346kWH/kM³",
+      "346kWH/kM³.MPa"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 6,
+    "type": "单选题",
+    "question": "离心泵启动后压力很小，同时电流也很小，可能（     ）",
+    "options": [
+      "填料太紧",
+      "水泵里有空气",
+      "电机故障",
+      "阀板不转"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 7,
+    "type": "单选题",
+    "question": "离心泵启动后打开出水阀时，压力表的压力不变化仍很高，同时电流也不变，可能（     ）",
+    "options": [
+      "填料太紧",
+      "轴承损坏",
+      "电机故障",
+      "阀板不转"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 8,
+    "type": "单选题",
+    "question": "水泵电机运行的电流一般不超过（      ）",
+    "options": [
+      "额定电流",
+      "额定电流的10%",
+      "额定电流的15%",
+      "额定电流的20%"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 9,
+    "type": "单选题",
+    "question": "下面哪一故障会造成水泵产生杂声和振动",
+    "options": [
+      "液体含泥量大",
+      "水泵地脚螺栓松动",
+      "转速过低",
+      "阀门开度不足"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 10,
+    "type": "单选题",
+    "question": "从阀门型号Z945T-10Q可知该阀门类型为（    ）",
+    "options": [
+      "闸阀",
+      "止回阀",
+      "柱塞阀",
+      "截止阀"
+    ],
+    "answer": "A ",
+    "originalAnswer": "A ",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 11,
+    "type": "单选题",
+    "question": "以下水泵机组各种功率的大小关系正确的是（    ）",
+    "options": [
+      "有效功率>轴功率>输入功率>配套功率",
+      "有效功率<轴功率<输入功率<配套功率",
+      "有效功率≤轴功率<输入功率≤配套功率",
+      "有效功率≤轴功率≤输入功率≤配套功率"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 12,
+    "type": "单选题",
+    "question": "离心泵的流量增大时，其（    ）",
+    "options": [
+      "扬程增加",
+      "电压变大",
+      "轴功率不变",
+      "电机的电流增大"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 13,
+    "type": "单选题",
+    "question": "在负荷回路中，隔离开关分闸断路器分闸的状态称为（      ）",
+    "options": [
+      "冷备用",
+      "热备用",
+      "检修中",
+      "运行中"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 14,
+    "type": "单选题",
+    "question": "为防止电动机过热一般规定电机长期工作停机不久再连续启动的次数不得超过（         ）次",
+    "options": [
+      "5",
+      "2",
+      "任意",
+      "1"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 15,
+    "type": "单选题",
+    "question": "在Y形接线的三相交流电路中，其相电压是220V，其线电压应该是（       ）伏",
+    "options": [
+      "220V",
+      "380V",
+      "100V",
+      "440V"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 16,
+    "type": "单选题",
+    "question": "铭牌上三相电动机功率值的计算公式 是（          ）",
+    "options": [
+      "PE=√3·UE·IE·Cosφ",
+      "PE=√3·UE·IE",
+      "PE=√3·UE·IE·Cosφ·η",
+      "PE=UE·IE·Cosφ"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 17,
+    "type": "单选题",
+    "question": "对电阻二端施加电压，当电压升高时，流过电阻的电流变化是（        ）",
+    "options": [
+      "不变",
+      "增大",
+      "减少",
+      "不确定"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 18,
+    "type": "单选题",
+    "question": "电力变压器的额定容量单位是（      ）",
+    "options": [
+      "kW",
+      "kVA",
+      "kVAR",
+      "kWh"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 19,
+    "type": "单选题",
+    "question": "F级绝缘等级的电机，其允许温升为（       ）",
+    "options": [
+      "60℃",
+      "75℃",
+      "80℃",
+      "115℃"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 20,
+    "type": "单选题",
+    "question": "水泵的主要性能参数是（       ）",
+    "options": [
+      "压力、轴功率、比转数",
+      "扬程、流量、效率",
+      "流量、效率、功率",
+      "流量、扬程、转速、轴功率"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 21,
+    "type": "单选题",
+    "question": "水泵调速后水泵的扬程、流量、轴功率及效率均发生一定的变化。下面（       ）讲法是对的。",
+    "options": [
+      "水泵的流量与转速成 正比关系",
+      "水泵的扬程与转速平方成反比关系",
+      "水泵的轴功率与转速立方成反比关系",
+      "水泵的效率与转速成反比关系"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 22,
+    "type": "单选题",
+    "question": "离心泵的能量损失通常有三种，分别为水力损失、机械损失和（     ）",
+    "options": [
+      "管道损失",
+      "摩擦损失",
+      "管路损失",
+      "容积损失"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 23,
+    "type": "单选题",
+    "question": "水泵是输送和提升液体的一种水力机械，它是将原动机的（         ），转递给所输送的液体",
+    "options": [
+      "势能",
+      "动能",
+      "机械能",
+      "热能"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 24,
+    "type": "单选题",
+    "question": "热继电器对电机运行具有很好的（        )保护功能。",
+    "options": [
+      "短路",
+      "过载",
+      "欠压",
+      "失电"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 25,
+    "type": "单选题",
+    "question": "电动机铭牌上的工作制标示为“S1”，它表示该电动机是（       ）制式的电动机",
+    "options": [
+      "短时工作制",
+      "断续周期工作制",
+      "连续工作制",
+      "一般工作制"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 26,
+    "type": "单选题",
+    "question": "三相交流电的A、B、C母线上涂有相包漆，各相对应的颜色是（      ）",
+    "options": [
+      "红、绿、黄",
+      "黄、绿、红",
+      "绿、黄、红",
+      "不一定"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 27,
+    "type": "单选题",
+    "question": "为防止电气设备发生人身触电危险，将电气设备所有不带电的金属部分与接地体相连接，称为（        ）",
+    "options": [
+      "工作接地",
+      "保护接地",
+      "保护接零",
+      "重复接地"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 28,
+    "type": "单选题",
+    "question": "测量接地系统的接地电阻，使用什么电工仪表（         )",
+    "options": [
+      "万用表",
+      "电压表",
+      "电流表",
+      "接地电阻测试仪"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 29,
+    "type": "单选题",
+    "question": "在三角形接线的交流电路中，线电压与相电压之间的关系是（     ）",
+    "options": [
+      "线电压等于根号2倍的相电压",
+      "线电压等于相电压",
+      "线电压等于根号3倍相电压",
+      "都不对"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 30,
+    "type": "单选题",
+    "question": "高压辅助安全用具是（      ）",
+    "options": [
+      "绝缘手套、绝缘靴、绝缘台（垫）",
+      "高压验电器、绝缘杆、绝缘夹钳",
+      "绝缘鞋，带绝缘柄的工具",
+      "都不对"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 31,
+    "type": "单选题",
+    "question": "离心泵在运行过程中，一般要求轴承温度不能超过（    ）",
+    "options": [
+      "65℃-70℃",
+      "75℃-80℃",
+      "85℃-90℃"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 32,
+    "type": "单选题",
+    "question": "离心泵在启动时，应（      ）",
+    "options": [
+      "出口阀在打开状态",
+      "出口阀在关闭状态",
+      "出口阀在打开、关闭状态均可"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 33,
+    "type": "单选题",
+    "question": "泵的运行工况点是由哪两条曲线的交点所定（     ）",
+    "options": [
+      "扬程—流量和效率—流量",
+      "扬程—流量和轴功率—流量",
+      "效率—流量和轴功率—流量"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 34,
+    "type": "单选题",
+    "question": "泵串联运行时，下列说法正确的是",
+    "options": [
+      "流量相加，扬程不变",
+      "流量不变，扬程相加",
+      "都相加"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 35,
+    "type": "单选题",
+    "question": "一般电动机启动电流为额定电流的（  ）倍",
+    "options": [
+      "2—3倍",
+      "4—7倍",
+      "5—10倍"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 36,
+    "type": "单选题",
+    "question": "离心水泵启动后出口逆止门打不开的象征是（    ) ",
+    "options": [
+      "电流小，出口门前压力高",
+      "电流大，出口门前压力高",
+      "电流小，出口门前压力低"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 37,
+    "type": "单选题",
+    "question": "平流式沉淀池沉淀效率与深度无关，但深度又不能设计过浅，其主要原因是下列哪一项？",
+    "options": [
+      "较小的水深作用水头较小，排泥不畅",
+      "沉淀颗粒过早沉淀到池底，会重新浮起",
+      "在深度方向水流分布不均匀",
+      "易受风浪等外界因素扰动影响"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 38,
+    "type": "单选题",
+    "question": "基尔霍夫第二定律也称作（    ）",
+    "options": [
+      "节点电压定律",
+      "节点电流",
+      "回路电压定律",
+      "回路电流定律"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 39,
+    "type": "单选题",
+    "question": "水泵并联工作的目的是提高泵的（    ）",
+    "options": [
+      "扬程",
+      "转速",
+      "流量",
+      "能量"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 40,
+    "type": "单选题",
+    "question": "短路时，电压会（）将影响电气设备的正常运行",
+    "options": [
+      "逐渐下降",
+      "逐渐上升",
+      "突然下降",
+      "突然上升"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 41,
+    "type": "单选题",
+    "question": "沉淀后浊度异常升高较多，滤后水浊度依旧保持良好，可能原因是",
+    "options": [
+      "絮凝剂投加偏多",
+      "絮凝剂投加偏少",
+      "原水浊度升高",
+      "原水浊度降低"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 42,
+    "type": "单选题",
+    "question": "滤池进行反冲洗过程中，混合池原水进水量不变时，投加絮凝剂不变的情况下，SCD值（   ）",
+    "options": [
+      "不变",
+      "上升",
+      "下降",
+      "不一定"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 43,
+    "type": "单选题",
+    "question": "某格V型滤池反冲洗全过程中，该格滤后水浊度变化情况",
+    "options": [
+      "几乎不变",
+      "先升高后下降",
+      "先下降后升高",
+      "不确定"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 44,
+    "type": "单选题",
+    "question": "多台泵并联运行时，变频泵运行频率升高，变频泵运行实际扬程会",
+    "options": [
+      "升高",
+      "不确定",
+      "降低"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 45,
+    "type": "单选题",
+    "question": "同一批次液体絮凝剂随着存放时间的增加药效（    ）",
+    "options": [
+      "增加",
+      "不变",
+      "降低",
+      "不确定"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 46,
+    "type": "单选题",
+    "question": "供水高峰时段水厂出水量最大，清水泵实时单耗最大，因此该时段清水泵效率（ ）。",
+    "options": [
+      "不确定",
+      "最低",
+      "最高"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 47,
+    "type": "单选题",
+    "question": "当物体结构形状复杂，虚线就愈多，为此，对物体上不可见的内部结构形状采用(　　)来表示。",
+    "options": [
+      "旋转视图",
+      "局部视图",
+      "全剖视图",
+      "端面图"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 48,
+    "type": "单选题",
+    "question": "用剖切平面把物体完全剖开后所得到的剖视图称为(　　)。",
+    "options": [
+      "局部剖视图",
+      "局部视图",
+      "半剖视图",
+      "全剖视图"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 49,
+    "type": "单选题",
+    "question": "质量统计图中，图形形状像“鱼刺”的图是(　　)图。",
+    "options": [
+      "排列",
+      "控制",
+      "直方",
+      "因果"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 50,
+    "type": "单选题",
+    "question": "在质量统计控制图中，若某个点超出了控制界限，就说明工序处于(　　)。",
+    "options": [
+      "波动状态",
+      "异常状态",
+      "正常状态",
+      "异常状态的可能性大"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 51,
+    "type": "单选题",
+    "question": "班组管理是在企业整个生产活动中，由(　　)进行的管理活动。",
+    "options": [
+      "职工自我",
+      "班组自身",
+      "车间",
+      "企业"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 52,
+    "type": "单选题",
+    "question": "法兰的公称压力是压力容器（设备）或管道的标准压力等级，它表示在一定材料和一定温度下的(　　)。",
+    "options": [
+      "最大工作压力",
+      "平均工作压力",
+      "正常工作压力",
+      "最小工作压力"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 53,
+    "type": "单选题",
+    "question": "在泵检修完工后，其试运行应满足要求，下列验收标准中错误的是(　　)。",
+    "options": [
+      "压力流量平稳",
+      "出力满足生产正常需要",
+      "泵出口压力和轴承温度符合要求",
+      "密封可以小量泄漏"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 54,
+    "type": "单选题",
+    "question": "两台离心泵的流量、扬程分别用Q1、H1和Q2、H2表示，当它们串联工作时，则流量满足Q总=Q1=Q2，扬程应满足(　　)。",
+    "options": [
+      "H总=H1－H2",
+      "H总=H2－H1",
+      "H总=H1=H2",
+      "H总=H1＋H2"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 55,
+    "type": "单选题",
+    "question": "某两台离心泵的流量和扬程分别用Q1、H1和Q2、H2表示，当它们并联工作时，则流量应满足Q总=Q1+Q2，扬程应满足(　　)。",
+    "options": [
+      "H总=H1+H2",
+      "H总=H1=H2",
+      "H总=H1-H2",
+      "H总=H2-H1"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 56,
+    "type": "单选题",
+    "question": "对称三相交流电是由(　　)的三个正弦电动势按照一定的方式联接而成的。",
+    "options": [
+      "频率相同、最小值相等、彼此具有90 相位差",
+      "频率相同、最大值相等、彼此具有90 相位差",
+      "频率相同、最大值相等、彼此具有120 相位差",
+      "频率不同、最大值相等、彼此具有120 相位差"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 57,
+    "type": "单选题",
+    "question": "比值控制系统的类型为(　　)。",
+    "options": [
+      "开环比值控制系统",
+      "单闭环比值控制系统",
+      "双闭环比值控制系统",
+      "变比值控制系统"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 58,
+    "type": "单选题",
+    "question": "测量设备在规定的标准条件下使用时产生的示值误差称为(　　)。",
+    "options": [
+      "系统误差",
+      "基本误差",
+      "附加误差",
+      "随机误差"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 59,
+    "type": "单选题",
+    "question": "使用摇表测量绝缘时，应做到(　　)。",
+    "options": [
+      "在测量前必须对将被测试设备对地放电，测量后可以不放电",
+      "在测量后必须对将被测试设备对地放电，测量前可以不放电",
+      "在测量前后必须对将被测试设备对地放电",
+      "在测量前后对将被测试设备可以不对地放电"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 60,
+    "type": "单选题",
+    "question": "20℃水温下，单层石英砂滤料滤池通常采用的设计冲洗强度范围为(　　)L/（s.m2）。",
+    "options": [
+      "10-12",
+      "12-15",
+      "15-17",
+      "17-19"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 61,
+    "type": "单选题",
+    "question": "IP55结构的电机可以在户外使用。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 62,
+    "type": "单选题",
+    "question": "在离心泵启动前，用手转动机组的联轴器，凭经验感觉其转动的轻重是否均匀，有无异常声响，此检查方法称为(c)。",
+    "options": [
+      "点试",
+      "试车",
+      "盘车",
+      "调试"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 63,
+    "type": "单选题",
+    "question": "润滑管理应做到“五定”、“三级过滤”。其中“五定”是指(   )。",
+    "options": [
+      "定人定点定法定量定时",
+      "定人定线定质定量定时",
+      "定人定点定质定量定法",
+      "定人定点定质定量定时"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 64,
+    "type": "单选题",
+    "question": "在下列措施中，(   )可以防止离心泵产生气蚀。",
+    "options": [
+      "减小吸水扬程",
+      "减小吸水管直径",
+      "增加吸水管长度",
+      "采用进水闸阀调节流量"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 65,
+    "type": "单选题",
+    "question": "泵站水锤分为开泵水锤、关闸水锤和停泵水锤。按正常程序操作，(   )不会引起危及机组安全的事故。",
+    "options": [
+      "开泵水锤、关闸水锤和停泵水锤",
+      "开泵水锤和关闸水锤",
+      "开泵水锤和停泵水锤",
+      "关闸水锤和停泵水锤"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 66,
+    "type": "单选题",
+    "question": "给水管网的排气阀应安装在管线的(A)部位，便于管道内空气释放和排除。",
+    "options": [
+      "隆起",
+      "转弯",
+      "最低",
+      "三通"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 67,
+    "type": "单选题",
+    "question": "下列措施中，(   )将不能有效地防止给水管道腐蚀。",
+    "options": [
+      "采用塑料管",
+      "采用管壁涂保护层",
+      "采用阴极保护",
+      "用水清洗管道"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 68,
+    "type": "单选题",
+    "question": "在水泵中，盘根用于密封、(  )之间间隙的材料。",
+    "options": [
+      "叶轮与泵轴",
+      "叶轮与泵壳",
+      "泵轴与轴承",
+      "泵轴与泵壳"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 69,
+    "type": "单选题",
+    "question": "在用设备完好率是指(  )之比的百分数。",
+    "options": [
+      "在用设备完好台数与在用设备总台数",
+      "在用设备完好台数与所有设备总台数",
+      "所有设备完好台数与所有设备总台数",
+      "所有设备完好台数与在用设备总台数"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 70,
+    "type": "单选题",
+    "question": "平流式沉淀池按照作用分为四个部分，其中杂质颗粒绝大多数沉于(   )。",
+    "options": [
+      "进水区",
+      "沉淀区",
+      "存泥区",
+      "出水区"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 71,
+    "type": "单选题",
+    "question": "当滤池滤后水浊度超标时，采用(  )处理办法不能达到要求。",
+    "options": [
+      "提高滤速",
+      "停运进行反冲洗",
+      "降低负荷",
+      "降低进水浊度"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 72,
+    "type": "单选题",
+    "question": "源水输水管埋设在地下，管线出口设有连通管，未安装流量、压力仪表。若发生爆裂，一般可通过(  )来准确判定管线。",
+    "options": [
+      "爆裂现场位置",
+      "切换管道控制阀",
+      "管道出水量",
+      "控制阀处流水声"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 73,
+    "type": "单选题",
+    "question": "下列各种措施中，(   )不能有效地提高源水输水的可靠性。",
+    "options": [
+      "采用双输水管线",
+      "输水管线之间设置连通管",
+      "多水源供给源水",
+      "增加控制阀门数量"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 74,
+    "type": "单选题",
+    "question": "平流式沉淀池的出口应设质量控制点，浊度指标一般控制在(   )度以下。",
+    "options": [
+      "20",
+      "15",
+      "12 ",
+      "10"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 75,
+    "type": "单选题",
+    "question": "沉淀池的形式按(      )不同，可以分为平流式、竖流式、辐流式三种",
+    "options": [
+      "池子的结构",
+      "水流的方向",
+      "池子的容积",
+      "水流的速度"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 76,
+    "type": "单选题",
+    "question": "下列电器中，在电路中起保护作用的是（      ）",
+    "options": [
+      "熔断器",
+      "接触器",
+      "电压互感器",
+      "电流互感器"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 77,
+    "type": "单选题",
+    "question": "出厂水浑浊度国家标准为（   ）NTU以下",
+    "options": [
+      "0.1",
+      "1",
+      "0.5",
+      "0.3"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 78,
+    "type": "单选题",
+    "question": "饮用水PH值限定范围",
+    "options": [
+      "6.5-9.5",
+      "6.5-7.5",
+      "6-8",
+      "6.5-8.5"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 79,
+    "type": "单选题",
+    "question": "带控制点的工艺流程图中，仪表控制点以(       )在相应的管路上用代号、符号画出。",
+    "options": [
+      "细实线",
+      "粗实线",
+      "虚线",
+      "点划线"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 80,
+    "type": "单选题",
+    "question": "标准化包括(     )的过程",
+    "options": [
+      "研究、制订及颁布标准",
+      "制订、修改及使用标准",
+      "制订、发布及实施标准",
+      "研究、公认及发布标准"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 81,
+    "type": "单选题",
+    "question": "根据《中华人民共和国标准化法》的规定，我国的标准分为(     )四级。",
+    "options": [
+      "国际标准、国家标准、地方标准和企业标准",
+      "国家标准、行业标准、地方标准和企业标准",
+      "国家标准、地方标准、行业标准和企业标准",
+      "国际标准、国家标准、行业标准和地方标准"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 82,
+    "type": "单选题",
+    "question": "职业技能鉴定考试的主要目的是(    )",
+    "options": [
+      "为劳动者持证上岗和用人单位就业准入资格提供依据",
+      "为劳动者提供就业证书",
+      "检验劳动者的技能水平",
+      "测量劳动者职业技能的等级"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 83,
+    "type": "单选题",
+    "question": "流体的流动类型是用(     )来判断",
+    "options": [
+      "流速",
+      "黏度",
+      "密度",
+      "雷诺数"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 84,
+    "type": "单选题",
+    "question": "下列因素是流动阻力产生的根本原因为(     )",
+    "options": [
+      "流体具有黏性",
+      "管壁的粗糙",
+      "流量大小",
+      "流动方向的改变"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 85,
+    "type": "单选题",
+    "question": "下列各种类型泵中，(   )属于叶片式泵。",
+    "options": [
+      "齿轮泵",
+      "离心泵",
+      "往复泵",
+      "射流泵"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 86,
+    "type": "单选题",
+    "question": "鼓风机按工作原理可分为(  )",
+    "options": [
+      "混流式鼓风机、回转式鼓风机、轴流式鼓风机",
+      "混流式鼓风机、离心式鼓风机、回转式鼓风机",
+      "离心式鼓风机、轴流式鼓风机、混流式鼓风机",
+      "离心式鼓风机、回转式鼓风机、轴流式鼓风机"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 87,
+    "type": "单选题",
+    "question": "阀瓣在阀杆的带动下，沿阀座密封面的轴线作升降运动而达到启闭目的的阀门，称为(     )。",
+    "options": [
+      "闸阀",
+      "隔膜阀",
+      "旋塞阀",
+      "截止阀"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 88,
+    "type": "单选题",
+    "question": "下列密封中，(    )属于接触型动密封。",
+    "options": [
+      "机械密封",
+      "迷宫密封",
+      "O 型密封",
+      "液体密封"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 89,
+    "type": "单选题",
+    "question": "滑动轴承的润滑主要为(    )。",
+    "options": [
+      "流体润滑",
+      "边界润滑",
+      "间隙润滑",
+      "混合润滑"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 90,
+    "type": "单选题",
+    "question": "下列电流强度的说法中，正确的是(    )。",
+    "options": [
+      "通过导线横截面的电量越多，电流强度越大",
+      "电子运动的速率越大，电流强度越大",
+      "单位时间内通过导体横截面的电量越多，导体中的电流强度越大",
+      "因为电流有方向，所以电流强度是矢量"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 91,
+    "type": "单选题",
+    "question": "下列直流电的概念中，正确的说法为(   )。",
+    "options": [
+      "方向和强弱随时间而改变的电流",
+      "方向不随时间改变的电流",
+      "强弱不随时间改变的电流",
+      "方向随时间改变的电流"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 92,
+    "type": "单选题",
+    "question": "下列装置和设备中，不可以作为直流电的负载的是(   )。",
+    "options": [
+      "变压器",
+      "白炽灯",
+      "电炉丝",
+      "直流电动机"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 93,
+    "type": "单选题",
+    "question": "下列电压的概念中，错误的说法是(    )。",
+    "options": [
+      "电路中两点问的电势差，叫做电压",
+      "电流是产生电压的条件",
+      "电压可视为描述电场力做功大小的物理量",
+      "电压越高，移动单位电荷做功越多"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 94,
+    "type": "单选题",
+    "question": "在国际单位制中，电压的单位是(    )。",
+    "options": [
+      "A",
+      "Q",
+      "V",
+      "W"
+    ],
+    "answer": "c",
+    "originalAnswer": "c",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 95,
+    "type": "单选题",
+    "question": "在自控系统中一般微分时间用（  ）表示。",
+    "options": [
+      "Ｐ　　　",
+      "Ｉ　　　",
+      "Ｄ",
+      "t"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 96,
+    "type": "单选题",
+    "question": "涡街流量计的频率和流体的（  ）成正比。",
+    "options": [
+      "压力",
+      "密度",
+      "流速",
+      "温度"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 97,
+    "type": "单选题",
+    "question": "DCS系统中DO表示：（  ）",
+    "options": [
+      "模拟输入",
+      "模拟输出",
+      "开关量输出",
+      "开关量输入"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 98,
+    "type": "单选题",
+    "question": "仪表的精度等级指的是仪表的（  ）",
+    "options": [
+      "误差",
+      "基本误差",
+      "允许误差",
+      "基本误差的最大允许值"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 99,
+    "type": "单选题",
+    "question": "流量是指（  ）内流过管道某一截面积的流体数量。",
+    "options": [
+      "单位体积",
+      "单位时间",
+      "单位面积",
+      "单位长度"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 100,
+    "type": "单选题",
+    "question": "某液位计量程为0-4m，在4-20m  输出信号为14m  时，对应液位为（  ）",
+    "options": [
+      "2.5m",
+      "3.5m",
+      "2.8m",
+      "以上都错"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 101,
+    "type": "单选题",
+    "question": "根据欧姆定律，相同的电压作用下，下列（  ）的描述是对的。",
+    "options": [
+      "电阻越大，电流越大；",
+      "电阻越大，电流越小；",
+      "电阻越小，电流越小；",
+      "电流大小与电阻无关"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 102,
+    "type": "单选题",
+    "question": "一般电路都是由电源、负载、开关和（  ）四个基本部分组成的。",
+    "options": [
+      "用电器",
+      "发动机",
+      "连接导线",
+      "各种设备"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 103,
+    "type": "单选题",
+    "question": "有电阻值都为R的2个电阻相串联的电路，已知电路两端的电压为6V，串联电路中的电流为2A，那么每个电阻上的电压降就是（  ）V。",
+    "options": [
+      "6",
+      "3",
+      "2",
+      "1"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 104,
+    "type": "单选题",
+    "question": "电流流过用电器时，用电器把（  ）转换成其它形式的能，叫做电流做功，简称电功。",
+    "options": [
+      "电能",
+      "电压",
+      "电流",
+      "电阻"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 105,
+    "type": "单选题",
+    "question": "电击是由于（  ）流过人体而引起，人体常因电击而死亡，所以电击是最危险的触电事故。",
+    "options": [
+      "电流",
+      "电压",
+      "电波",
+      "热量"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 106,
+    "type": "单选题",
+    "question": "稳压管的稳压作用是利用了PN结（  ）击穿的原理。",
+    "options": [
+      "正向",
+      "导通",
+      "截止",
+      "反向"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 107,
+    "type": "单选题",
+    "question": "数字电路中的基本逻辑关系有（  ）。",
+    "options": [
+      "与、或、非",
+      "与、非",
+      "与、或",
+      "以上都不对"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 108,
+    "type": "单选题",
+    "question": "压力表的使用一般在它量程的1/3-2/3处，如果低于1/3则（  ）",
+    "options": [
+      "精度等级下降",
+      "因压力过低而没指示　",
+      "相对误差增加"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 109,
+    "type": "单选题",
+    "question": "用差压计或差压变送器测量液位时，仪表安装高度（  ）下部取压口。",
+    "options": [
+      "应高于",
+      "不应高于",
+      "不宜高于",
+      "不应低于"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 110,
+    "type": "单选题",
+    "question": "仪表保护接地应采用（  ）",
+    "options": [
+      "单芯线",
+      "双股线",
+      "多股线",
+      "以上都可"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 111,
+    "type": "单选题",
+    "question": "仪表新用的屏蔽线，要求靠操作室的一端接地，目的主要是（  ）",
+    "options": [
+      "减少来自环境的干扰",
+      "减少磁场干扰",
+      "减少来自电源的干扰",
+      "以上都是"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 112,
+    "type": "单选题",
+    "question": "以下压力损失最小的调节阀是（  ）",
+    "options": [
+      "双座阀",
+      "蝶阀",
+      "球阀",
+      "闸阀"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 113,
+    "type": "单选题",
+    "question": "电磁流量计测量管道未充满，其指示将会（  ）",
+    "options": [
+      "不变",
+      "波动",
+      "偏高",
+      "偏低"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 114,
+    "type": "单选题",
+    "question": "转子流量计中的流体流动方向是（  ）。",
+    "options": [
+      "自上而下",
+      "自下而上",
+      "自上而下或自下而上都可以"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 115,
+    "type": "单选题",
+    "question": "洗仪表零部件，一般使用：（  ）",
+    "options": [
+      "苯",
+      "汽油",
+      "酒精",
+      "四氯化碳"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 116,
+    "type": "单选题",
+    "question": "在我国，通过和公布宪法的机关是（）。",
+    "options": [
+      "全国人民代表大会",
+      "国务院总理",
+      "国家主席",
+      "全国人大常委会"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 117,
+    "type": "单选题",
+    "question": "根据《宪法》，下列既是我国公民基本权利，同时也是公民基本义务的有（）。",
+    "options": [
+      "劳动权",
+      "受教育",
+      "休息权",
+      "游行权"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 118,
+    "type": "单选题",
+    "question": "根据《宪法》，地方各级人民代表大会每届任期（）年。",
+    "options": [
+      "二",
+      "三",
+      "四",
+      "五"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 119,
+    "type": "单选题",
+    "question": "根据《宪法》，凡具有中华人民共和国国籍的人都是中华人民共和国（）",
+    "options": [
+      "公民",
+      "人民",
+      "主人",
+      "居民"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 120,
+    "type": "单选题",
+    "question": "根据《宪法》，全国人民代表大会和全国人民代表大会常务委员会行使国家（）。",
+    "options": [
+      "司法权",
+      "立法权",
+      "行政权",
+      "释法权"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 121,
+    "type": "单选题",
+    "question": "根据《宪法》，宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议，并由全国人民代表大会以全体代表的（）以上的多数通过。\n",
+    "options": [
+      "二分之一",
+      "三分之二",
+      "四分之三",
+      "五分之三"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 122,
+    "type": "单选题",
+    "question": "根据《宪法》，中华人民共和国公民的（）不受侵犯。禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。",
+    "options": [
+      "财产",
+      "人格尊严",
+      "经济利益",
+      "人身自由"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 123,
+    "type": "单选题",
+    "question": "根据《宪法》，中华人民共和国年满（）周岁的公民，不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限，都有选举权和被选举权。",
+    "options": [
+      "二十二",
+      "二十",
+      "十八",
+      "十六"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 124,
+    "type": "单选题",
+    "question": "根据《宪法》，中华人民共和国全国人民代表大会是最高国家（）。它的常设机关是全国人民代表大会常务委员会。",
+    "options": [
+      "权力机关",
+      "司法机关",
+      "行政机关",
+      "立法机关"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 125,
+    "type": "单选题",
+    "question": "《宪法》规定，国家对就业前的公民进行必要的（）。",
+    "options": [
+      "能力考核",
+      "政治审查",
+      "劳动就业训练",
+      "信用调查"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 126,
+    "type": "单选题",
+    "question": "（）是新中国成立以来第一部以“法典”命名的法律，是新时代我国社会主义法治建设的重大成果。",
+    "options": [
+      "《中华人民共和国民法典》",
+      "《中华人民共和国刑法》",
+      "《中华人民共和国民法通则》",
+      "《中华人民共和国宪法》"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 127,
+    "type": "单选题",
+    "question": "《民法典》规定，向人民法院请求保护民事权利的诉讼时效期间为（）年",
+    "options": [
+      "一",
+      "二 ",
+      "三 ",
+      "四"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 128,
+    "type": "单选题",
+    "question": "《中华人民共和国民法典》被称为“社会生活百科全书，是（）的宣言书和保",
+    "options": [
+      "民事权利",
+      "民事义务",
+      "社会责任",
+      "刑事责任"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 129,
+    "type": "单选题",
+    "question": "《中华人民共和国民法典》已由中华人民共和国第十三届全国人民代表大会第三次会议于2020年5月28日通过，自（）起施行。",
+    "options": [
+      "2020年5月28日",
+      "2020年10月1日",
+      "2020年12月1日",
+      "2021年1月1日"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 130,
+    "type": "单选题",
+    "question": "根据《民法典》，二人以上共同实施侵权行为，造成他人损害的，应当承担（）。",
+    "options": [
+      "按份责任",
+      "连带责任",
+      "过错责任",
+      "无责任"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 131,
+    "type": "单选题",
+    "question": "根据《民法典》，结婚年龄，男不得早于二十二周岁，女不得早于（）周岁。",
+    "options": [
+      "18",
+      "20",
+      "22",
+      "23"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 132,
+    "type": "单选题",
+    "question": "根据《民法典》，下列属于高度危险物的是（）",
+    "options": [
+      "易燃物",
+      "废弃金属",
+      "低放射性物",
+      "酒精"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 133,
+    "type": "单选题",
+    "question": "根据《民法典》，因抢险、救灾等紧急需要，依照法律规定的权限和程序可以（）组织、个人的不动产或者动产。",
+    "options": [
+      "占用",
+      "征用",
+      "征收",
+      "借用"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 134,
+    "type": "单选题",
+    "question": "根据《民法典》，因抢险、救灾等紧急需要，依照法律规定的权限和程序可以征用组织、个人的不动产或者动产。被征用的不动产或动产使用后，应当（）。",
+    "options": [
+      "折价归国家所有",
+      "赔偿被征用人",
+      "返还被征用人",
+      "恢复原状后返回"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 135,
+    "type": "单选题",
+    "question": "甲房地产开发公司开发了和谐家园小区，小区內依法预留了消防专用通道，小区销售完毕后，乙物业公司依法承接了该小区的物业服务工作。根据《民法典》,和谐家园小区内预留的消防专用通道的所有权属于（）。",
+    "options": [
+      "甲房地产开发公司",
+      "当地消防机构",
+      "小区全体业主",
+      "物业管理公司"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 136,
+    "type": "单选题",
+    "question": "依据《劳动法》规定，劳动者在(  )情况下，用人单位可以解除劳动合同，但应提前三十天以书面开工通知劳动者本人。 ",
+    "options": [
+      "在试用期间被证明不符合录用条件的 ",
+      "患病或者负伤，在规定的医疗期内的 ",
+      "严重违反用人单位规章制度的 ",
+      "不能胜任工作，经过培训或调整工作岗位仍不能胜任工作的  "
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 137,
+    "type": "单选题",
+    "question": "根据《劳动法》的规定，一般情况下用人单位安排加班加点的时间为(  )。 ",
+    "options": [
+      "每日不得超过1小时，特殊情况每日不得超过3小时，每月不超过36小时",
+      " 每日不超过3小时，每月不超过36小时 ",
+      "每日可超过3小时，每月可超过48小时 ",
+      "每日不超过4小时，每月不超过36小时"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 138,
+    "type": "单选题",
+    "question": "劳动法律关系的（）是指依据劳动法律的规定，享有权利、承担义务的劳动法律关系的参与者，既雇主与雇员。",
+    "options": [
+      "主体",
+      "客体",
+      "内容 ",
+      "事实"
+    ],
+    "answer": "A ",
+    "originalAnswer": "A ",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 139,
+    "type": "单选题",
+    "question": "（）是通过工会与雇主或雇主协会按照合法的程序，经过集体谈判达成的关于一般劳动条件的协议。",
+    "options": [
+      "劳动合同",
+      "判例法",
+      "司法解释",
+      "集体合同"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 140,
+    "type": "单选题",
+    "question": "《劳动法》禁止用人单位招用未满(  )周岁的未成年人。 ",
+    "options": [
+      "12",
+      "14",
+      "16",
+      "17"
+    ],
+    "answer": "C ",
+    "originalAnswer": "C ",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 141,
+    "type": "单选题",
+    "question": "依据《劳动法》规定，劳动合同可以约定试用期。试用期最长不超过(  )",
+    "options": [
+      "12个月",
+      "10个月",
+      "6个月",
+      "3个月"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 142,
+    "type": "单选题",
+    "question": "我国劳动法律规定，女职工的产假为（）天。",
+    "options": [
+      "120",
+      "98",
+      "60 ",
+      "45 "
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 143,
+    "type": "单选题",
+    "question": "劳动法的主要宗旨是(  )",
+    "options": [
+      "调整劳动关系",
+      "处理劳动争议 ",
+      "保护劳动者",
+      "以上都不对"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 144,
+    "type": "单选题",
+    "question": "为加强水资源管理和保护，促进水资源的节约与合理开发利用，根据(   ），制定《取水许可和水资源费征收管理条例》。",
+    "options": [
+      "中华人民共和国防洪法",
+      "中华人民共和国水法",
+      "中华人民共和国安全生产法",
+      "中华人民共和国行政许可法"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 145,
+    "type": "单选题",
+    "question": " 根据《取水许可和水资源费征收管理条例》，取水单位或者个人应当缴纳水资源费。取水单位或者个人应当按照经批准的（  ） 。超计划或者超定额取水的，对超计划或者超定额部分累进收取水资源费。",
+    "options": [
+      "取水计划",
+      "用水计划",
+      "年度取水计划 ",
+      "申请取水量"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 146,
+    "type": "单选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，制定水资源费征收标准，应当\n遵循下列原则（）",
+    "options": [
+      "保护水资源远",
+      "促进水资源的合理开发、利用、节约和保护",
+      "保护环境，节约水资源",
+      "节约水资源，防治水土流失"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 147,
+    "type": "单选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，水资源费由（ ）负责征收；",
+    "options": [
+      "取水审批机关",
+      "地方政府",
+      "当地水利部门",
+      "当地环境部门"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 148,
+    "type": "单选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，取水单位或者个人拒不缴纳、拖延缴纳或者拖欠水资源费的，依照 (   ）规定处罚。",
+    "options": [
+      "地下水开采办法",
+      "《取水许可和水资源费征收管理条例》",
+      "《中华人民共和国水法》",
+      "中华人民共和国行政许可法"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 149,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：国家鼓励单位和个人依法开发、利用水资\n源，并保护其合法权益。开发、利用水资源的单位和个人有依法保护（  )的义务。",
+    "options": [
+      "水资源",
+      "水利设施",
+      "水利基础设施",
+      "以上均不是"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 150,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：开发、利用水资源，应当首先满足（）。\n",
+    "options": [
+      "城乡居民生活用水 ",
+      "农业用水 ",
+      "工业用水",
+      "生态环境用水"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 151,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：在干旱和半干旱地区开发、利用水资源，\n应当充分考虑（  ）需要。",
+    "options": [
+      "城乡居民生活用水 ",
+      "农业用水 ",
+      "工业用水",
+      "生态环境用水"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 152,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：国家建立饮用水水源（）制度。",
+    "options": [
+      "保护区",
+      "防治区",
+      "修复区",
+      "禁采区"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 153,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：省、自治区、直辖市人民政府应当划定饮\n用水水源保护区，并采取措施，防止水体污染和（），保证城乡居民饮用水安全。",
+    "options": [
+      "水源过度开采",
+      "水源枯竭",
+      "水源富营养",
+      "海水倒灌"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 154,
+    "type": "单选题",
+    "question": " 《中华人民共和国水法》规定：在地下水超采地区，县级以上地方人民政\n府应当采取措施，严格控制开采地下水。在地下水严重超采地区，经省、自治区、\n直辖市人民政府批准，可以划定地下水禁止开采或者（ ）。",
+    "options": [
+      "有序开采",
+      "限制开采",
+      "定期开采",
+      "暂停开采"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 155,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：水中长期供求规划应当依据水的供求现状、\n国民经济和社会发展规划、流域规划、区域规划，按照水资源供需协调、综合平\n衡、（）、厉行节约、合理开源的原则制定。",
+    "options": [
+      "统一调配",
+      "长期规划",
+      "保护生态",
+      "统筹兼顾"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 156,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：用水应当（ ），并按照批准的用水计划\n用水。",
+    "options": [
+      "计量",
+      "计划",
+      "规划",
+      "限额"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 157,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：用水实行计量收费和（ ）制度。",
+    "options": [
+      "预缴水费",
+      "超定额累进加价",
+      "计划用水",
+      "限额"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 158,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：城市人民政府应当因地制宜采取有效措施，推广节水型生活用水器具，降低城市供水管网漏失率，提高生活用水效率；加强（  ），鼓励城市污水集中处理，提高污水再生利用率。",
+    "options": [
+      "使用再生水",
+      "水源供水量",
+      "海水淡化",
+      "节水设施推广"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 159,
+    "type": "单选题",
+    "question": ". 《中华人民共和国水法》规定：供水企业和自建供水设施的单位应当加强\n供水设施的( ），减少水的漏失。",
+    "options": [
+      "城镇建设规划",
+      "主体工程同时设计",
+      "维护管理",
+      "监管"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 160,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：各级人民政府应当积极采取措施，改善城\n乡居民的（）、条件。",
+    "options": [
+      "生活用水",
+      "工业用水",
+      "供水",
+      "饮用水"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 161,
+    "type": "单选题",
+    "question": " 《中华人民共和国水法》规定：单位之间、个人之间、单位与个人之间发\n生的水事纠纷，应当协商解决；当事人不愿协商或者协商不成的，可以申请县级\n以上地方人民政府或者其授权的部门调解，也可以直接向人民法院提起（）。",
+    "options": [
+      "刑事赔偿",
+      "民事诉讼",
+      "刑事诉讼",
+      "民事赔偿"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 162,
+    "type": "单选题",
+    "question": ". 《中华人民共和国水法》规定：县级以上人民政府或者其授权的部门在处\n理水事纠纷时，有权采取（），有关各方或者当事人必须服从。",
+    "options": [
+      "应急措施",
+      "临时处置措施",
+      "强制手段",
+      "法律手段"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 163,
+    "type": "单选题",
+    "question": "《中华人民共和国水法》规定：未经批准擅自取水的，由县级以上人民政\n府（）或者流域管理机构依据职权，责令停止违法行为，限期采取补救措施，处二万元以上十万元以下的罚款；情节严重的，吊销其取水许可证。",
+    "options": [
+      "农业主管部门",
+      "环境保护机构",
+      "水行政主管部门",
+      "水资源机构"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 164,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，从业人员有权对本单位安全生产工作中存在的问题提出批评、检举、控告；有权拒绝（）和强令冒险作业。",
+    "options": [
+      "佩戴防护用品",
+      "工作安排",
+      "违章指挥",
+      "正常指挥"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 165,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，生产经营单位（）使用应当淘汰的危及生产安全的工艺、设备。",
+    "options": [
+      "不得 ",
+      "经评价合格后可以",
+      "经检测合格后可以",
+      "可以监护"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 166,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，生产经营单位应当在有较大危险因素的生产经营场所和有关设施、设备上，设置明显的（）。",
+    "options": [
+      "安全宣传标语",
+      "安全宣教挂图",
+      "安全警示标志",
+      "安全围挡"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 167,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，工会依法组织职工参加本单位（）工作的民主管理和民主监督，维护职工在安全生产方面的合法权益。",
+    "options": [
+      "职工权益",
+      "劳动保护",
+      "安全生产",
+      "福利待遇"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 168,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，生产经营单位必须为从业人员提供符合国家标准或者（）标准的劳动防护用品。\n",
+    "options": [
+      "本单位",
+      "当地",
+      "行业",
+      "协会"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 169,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，生产经营单位的特种作业人员必须按照国家有关规定，经专门的安全作业培训，取得（），方可上岗作业。",
+    "options": [
+      "合格证",
+      "特种作业操作资格证书",
+      "职业技能等级证书",
+      "职称证书"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 170,
+    "type": "单选题",
+    "question": "《中华人民共和国安全生产法》规定，生产经营单位的主要负责人和安全管理人员必须具备与本单位所从事的生产经营活动相应的（）和管理能力。",
+    "options": [
+      "安全技术",
+      "生产经营",
+      "安全生产知识",
+      "个人能力"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 171,
+    "type": "单选题",
+    "question": "根据《安全生产法》，安全生产监督管理部门和对有关行业、领域的安全生产工作实施监督管理的部门，统称（）。",
+    "options": [
+      "负有安全生产监督管理职责的部门",
+      "地方人民政府有关部门",
+      "国务院有关部门",
+      "县级以上安监站"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 172,
+    "type": "单选题",
+    "question": "根据《安全生产法》，两个以上生产经营单位在同一作业区域内进行生产经营活动，可能危及对方生产安全的，应当签订安全生产管理协议，明确各自的安全生产管理职责和应当采取的安全措施，并（）进行安全检查与协调。",
+    "options": [
+      "指定专职安全生产管理人员",
+      "委托专职安全生产管理人员",
+      "委托兼职安全管理人员",
+      "由单位负责人"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 173,
+    "type": "单选题",
+    "question": "根据《安全生产法》，生产经营单位的（），对本单位的安全生产工作全面负责。",
+    "options": [
+      "主要负责人",
+      "安全管理人员",
+      "技术总监",
+      "分管安全负责人"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 174,
+    "type": "单选题",
+    "question": "根据《中华人民共和国安全生产法》，生产经营单位的安全生产管理人员对检查中发现的安全问题，应当（）处理；不能处理的，应当及时报告本单位有关负责人。",
+    "options": [
+      "立即",
+      "限期",
+      "下班后",
+      "明天"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 175,
+    "type": "单选题",
+    "question": "根据《中华人民共和国安全生产法》,生产经营单位的安全生产管理人员未履行安全生产管理职责的，责令限期改正；导致发生般生产安全事故的，应当（）。",
+    "options": [
+      "对其进行事故罚款",
+      "暂停或者撤销其与安全生产有关的资格",
+      "对其进行通报批评",
+      "追究刑事责任"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 176,
+    "type": "单选题",
+    "question": "根据《中华人民共和国安全生产法》，下列建设项目需要进行安全评价的是（）。",
+    "options": [
+      "面粉加工厂",
+      "自来水公司",
+      "炼钢厂",
+      "物业管理公司"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 177,
+    "type": "单选题",
+    "question": "根据《安全生产法》，重大危险源，是指长期地或者临时地生产、搬运、使用或者储存危险物品，且危险物品的数量（）临界量的单元。",
+    "options": [
+      "等于或者超过",
+      "大于",
+      "小于",
+      "等于"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 178,
+    "type": "单选题",
+    "question": "根据《关于全面加强危险化学品安全生产工作的意见》，涉及两重点一重大（重点监管的危险化工工艺、重点监管的危险化学品和危险化学品重大危险源）的危险化学品建设项目由（）以上政府相关部门联合建立安全风险防控机制。",
+    "options": [
+      "国务院",
+      "省级政府",
+      "设区的市级",
+      "县级政府"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 179,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位应当建立技术档案资料，它包括：（）  ",
+    "options": [
+      "当班运行记录",
+      "安全防护措施",
+      "设备运行故障和事故记录 ",
+      "保养维护资料"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 180,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备生产单位应当对其生产的特种设备的安全性能和（ ）负责。",
+    "options": [
+      "产品质量 ",
+      "能效指标",
+      "节能投入 ",
+      "保险投入"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 181,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备（ ）、检测人员和作业人员 应当按照国家有关规定取得相应资格，方可从事相关工作。",
+    "options": [
+      "安全管理人员",
+      "销售人员",
+      "操作人员",
+      "维保人员"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 182,
+    "type": "单选题",
+    "question": "特种设备检验、检测机构及其检验、检测人员应当依法为特种设备生产、经营、使用单位提供（ ）的检验、检测服务。",
+    "options": [
+      "安全 ",
+      "安全 、可靠",
+      "单位需要",
+      "价格实惠"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 183,
+    "type": "单选题",
+    "question": "6、《中华人民共和国特种设备安全法》规定，特种设备生产、使用单位应当建立健全特种设备（ ）和节能责任制度。",
+    "options": [
+      "安全责任制度",
+      "岗位安全管理制度  ",
+      "安全操作规程",
+      "设备维养制度"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 184,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位应当在特种设备投入使用前或投入使用后三十日内，向负责特种设备安全监督管理的部门办理使用登记，取得使用登记证书。（）应当至于该特种设备的显著位置。",
+    "options": [
+      "使用证书 ",
+      "登记证号",
+      "登记标志",
+      "登记标志"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 185,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备在出租期间的使用管理和维护保养义务由特种设备（B）承担，法律另由规定或者当事人另有约定的除外。",
+    "options": [
+      "使用单位",
+      "出租单位",
+      "物业公司",
+      "设备所有人"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 186,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，电梯的维护保养应当由电梯（ ）单位或者依照本法取得许可的安装、改造、修理单位进行。",
+    "options": [
+      "设计  ",
+      "使用",
+      "制造",
+      "施工"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 187,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，未依法取得许可、核准、登记的单位擅自从事特种设备的生产、使用或者检验检测活动的，特种设备安全监督管理部门，应予以（ ）或依法予以处理。",
+    "options": [
+      "罚款 ",
+      "教育",
+      "取缔  ",
+      "停业整顿"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 188,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位在对在用特种设备进行自行检查和日常维护保养时发现异常情况的，应当（）。",
+    "options": [
+      "报告主管安全负责人  ",
+      "及时处理 ",
+      "报告厂长",
+      "报告值班人员"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 189,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位应对特种设备作业人员进行特种设备（）教育和培训，保证特种设备作业人员具备必要的特种设备安全节能知识。",
+    "options": [
+      "安全节能",
+      "安全",
+      "节能",
+      "经济核算"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 190,
+    "type": "单选题",
+    "question": "特种设备作业人员在作业过程中发现事故隐患或者其他不安全因素，应当立即向（）和单位有关负责人报告。",
+    "options": [
+      "当地监察机构  ",
+      "现场安全管理员",
+      "厂长",
+      "安全生产管理机构"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 191,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，任何单位和个人有权向负责特种设备安全监督管理的部门和有关部门举报涉及特种设备安全的（），接到举报的部门应当及时处理。",
+    "options": [
+      "违法行为",
+      "错误行为",
+      "不当行为",
+      "违章行为"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 192,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备安全管理人员、检测人员和作业人员应当按照国家有关规定取得（），方可从事相关工作。",
+    "options": [
+      "合格成绩 ",
+      "相应资格 ",
+      "行业认可",
+      "安全管理员证书"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 193,
+    "type": "单选题",
+    "question": "《中华人民共和国特种设备安全法》规定，国家（）投保特种设备安全责任保险。",
+    "options": [
+      "鼓励",
+      "推荐",
+      "强制",
+      "引导"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 194,
+    "type": "单选题",
+    "question": "根据《生产安全事报故报告和调查处理条例》，指造成（）以下死亡，或者10人以下重伤，或者1000万元以下直接经济损失的事故，属于一般事故。",
+    "options": [
+      "3人",
+      "10人 ",
+      "30人",
+      "50以上"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 195,
+    "type": "单选题",
+    "question": "根据《生产安全事报故报告和调查处理条例》，造成3人以上（）以下死亡，或者10人以上50人以下重伤，或者1000万元以上5000万元以下直接经济损失的事故，属于较大事故。",
+    "options": [
+      "3人",
+      "10人 ",
+      "30人",
+      "50以上"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 196,
+    "type": "单选题",
+    "question": "根据《生产安全事报故报告和调查处理条例》，造成10人以上（）以下死亡，或者50人以上100人以下重伤，或者5000万元以上1亿元以下直接经济损失的事故，属于重大事故。",
+    "options": [
+      "3人",
+      "10人 ",
+      "30人",
+      "50以上"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 197,
+    "type": "单选题",
+    "question": "根据《生产安全事报故报告和调查处理条例》，造成（）以上死亡，或者100人以上重伤（包括急性工业中毒，下同），或者1亿元以上直接经济损失的事故，属于特别重大事故。",
+    "options": [
+      "3人",
+      "10人 ",
+      "30人",
+      "50以上"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 198,
+    "type": "单选题",
+    "question": "甲省乙市丙县发生一起非法生产爆竹爆炸事故，造成5人死亡，10人受伤，直接经济损失200万元。根据《生产安全事故报告和调查处理条例》，该事故调查应当由（）负责调查。",
+    "options": [
+      "甲省人民政府",
+      "乙市人民政府",
+      "丙县人民政府",
+      "国务院"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 199,
+    "type": "单选题",
+    "question": "下列事故的报告和调查处理不适用《生产安全事故报告和调查处理条例》的是（）。",
+    "options": [
+      "建筑施工过程中工人坠落身亡事故",
+      "煤矿瓦斯爆炸事故",
+      "核设施事故",
+      "车间触电伤亡事故"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 200,
+    "type": "单选题",
+    "question": "某建筑工地发生钢筋混凝土预制梁吊装脱落事故，造成15人死亡，65人重伤，直接经济损失900万元。根据《生产安全事故报告和调查处理条例》，该事故等级为（）。",
+    "options": [
+      "特别重大事故",
+      "重大事故",
+      "较大事故",
+      "一般事故"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 201,
+    "type": "单选题",
+    "question": "一辆油罐车在A省境内发生交通事故，引发油罐车爆燃，造成10人死亡。该油罐车中所载汽油是自B省发往C省某加油站。依据《生产安全事故报告和调查处理条例》的规定，负责该起事故调查的主体是（）。",
+    "options": [
+      "A省人民政府",
+      "B省人民政府",
+      "C省人民政府",
+      "C省加油站"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 202,
+    "type": "单选题",
+    "question": "《生产安全事故报告和调查处理条例》规定，事故发生单位主要负责人受到刑事处罚或者撤职处分的，自刑罚执行完毕或者受处分之日起（）年内不得担任任何生产经营单位的主要负责人。",
+    "options": [
+      "5",
+      "2",
+      "1",
+      "终身"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 203,
+    "type": "单选题",
+    "question": "甲省乙市丙县某建筑公司发生脚手架坍塌事故，造成7人死亡，该公司法定代表人是张某。根据《生产安全事故报告和调查处理条例》，下列关于该事故报告的说法，正确的是（）。\nA、该起事故应逐",
+    "options": [
+      "该起事故应逐级上报至应急部",
+      "逐级上报到省政府",
+      "丙县应急局在向乙市应急局报告的同时向丙县人民政府报告",
+      "丙县应急局在接到报告后不得越级上报甲省应急厅"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 204,
+    "type": "单选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业病防治工作坚持预防为主、防治结合的方针，建立\n用人单位负责、行政机关监管、行业自律、职工参与和社会监督的机制，实行（ ）。",
+    "options": [
+      "分类管理、专业治理",
+      "分层负责、专业治理",
+      " 分类管理、综合治理",
+      "分层负责、综合治理"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 205,
+    "type": "单选题",
+    "question": "根据《中华人民共和国职业病防治法》，对从事接触职业病危害作业的劳动者，用人单位应组织\n（ ）职业健康检查。",
+    "options": [
+      "上岗前",
+      "离岗时",
+      "在岗期间",
+      "以上全对"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 206,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》规定，劳动者被诊断患有职业病，但用人单位没有依法参加工伤保险的，其医疗和生活保障由（ ）承担。",
+    "options": [
+      "国家相关部门",
+      "劳动者本人",
+      "该用人单位",
+      "劳动者本人和用人单位共同"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 207,
+    "type": "单选题",
+    "question": "某用人单位未按照规定对工作场所职业病危害因素进行检测、评价，根据《中华人民共和国职业\n病防治法》的有关规定，安监部门可以对其警告，并要求限期改正，对逾期不改的可对其处以（\n）的罚款。",
+    "options": [
+      "五万以下",
+      " 五万以上十万以下",
+      " 五万以上二十万以下",
+      "二十万以上三十万以下"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 208,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》规定，用人单位对不适宜继续从事原工作的职业病病人，（ ）。",
+    "options": [
+      " 可以辞退",
+      " 应当调离原岗位并予以妥善安排",
+      "勒令辞职",
+      "应给予生活补贴"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 209,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》中所称用人单位是指",
+    "options": [
+      "企业、事业单位、政府机关",
+      "企业、科研单位、政府机关",
+      "企业、事业单位和个体经济组织",
+      "全民所有制企业"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 210,
+    "type": "单选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业病危害是指（ ）。",
+    "options": [
+      "对从事职业活动的劳动者可能导致职业病的各种危害",
+      "可能导致劳动者原有自身疾病病情加重的危害",
+      "在从事作业过程中诱发可能导致对他人生命健康构成危险的疾病的个人特殊生理或者病理状态",
+      "比一般职业人群更易于遭受职业病危害和罹患职业病"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 211,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》规定，用人单位工作场所存在职业病目录所列职业病危害因素的，应当及时、如实向所在地（ ）申报危害项目，接受监督。",
+    "options": [
+      "安全生产监督管理部门",
+      "质量技术监督部门",
+      "卫生行政部门",
+      " 卫生服务机构"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 212,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》明确规定用人单位所应采取的管理措施，不包括（ ）措施。",
+    "options": [
+      "建立、健全职业病危害事故应急救援预案",
+      "设置或者指定职业卫生管理机构或者组织，配备专职或者兼职的职业卫生专业人员",
+      "建立、健全职业卫生档案和劳动者健康监护档案",
+      "开展职业病诊断"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 213,
+    "type": "单选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业活动中存在的各种有害的化学、物理、生物因素\n以及在作业过程中产生的其他职业有害因素，统称为（ ）。",
+    "options": [
+      "职业病危害",
+      " 职业病危害因素",
+      "职业禁忌",
+      "劳动危害因素"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 214,
+    "type": "单选题",
+    "question": "《中华人民共和国职业病防治法》规定，用人单位应当对劳动者进行上岗前的职业卫生培训和在岗期间的定期职业卫生培训，（ ）。",
+    "options": [
+      "普及职业卫生知识",
+      "督促劳动者遵守职业病防治法律、法规、规章和操作规程",
+      "指导劳动者正确使用职业病防护设备",
+      "﻿以上全对"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 215,
+    "type": "单选题",
+    "question": "根据《中华人民共和国消防法》规定，我国消防工作贯彻（）的方针",
+    "options": [
+      "以防为主，防消结合",
+      "预防为主，防消结合",
+      "专门机关与群众相结合",
+      "以防为主，以消为辅"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 216,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》的立法宗旨是指为了预防火灾和减少火灾危害，加强应急救援 工作，保护（ ）安全，维护公共安全。",
+    "options": [
+      "生命",
+      "财产",
+      "人身、财产 ",
+      "公民人身 "
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 217,
+    "type": "单选题",
+    "question": "根据《中华人民共和国消防法》规定，（ ）应当加强消防组织建设，根据经济和社会发展的需要，建立多种形式的消防组织，加强消防技术人才培养，增强火灾预防、扑救和应急救援的能力。",
+    "options": [
+      "各级公安机关消防机构",
+      "城市人民政府",
+      "县以上人民政府",
+      "各级人民政府"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 218,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定：任何单位发生火灾，必须 （ ) 组织力量扑救火灾。",
+    "options": [
+      "马上",
+      "着手",
+      "立即",
+      "等待公安机关消防机构"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 219,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，（ ） 级以上地方人民政府公安机关消防机构应当将发生火灾可能性较大以及发生火灾 可能造成重大的人身伤亡或者财产损失的单位，确定为本行政区域内的消防安全重点单位， 并由公安机关报本级人民政府备案。 ",
+    "options": [
+      "省",
+      "市",
+      "县",
+      "地区"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 220,
+    "type": "单选题",
+    "question": "任何人发现火灾，都应当立即报警。任何单位、个人都应当 （） 为报警提供便利，不得 阻拦报警。",
+    "options": [
+      "无偿",
+      "有偿 ",
+      "自愿 ",
+      "自觉 "
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 221,
+    "type": "单选题",
+    "question": "生产、储存易燃易爆危险品的大型企业应当建立 （） 。 ",
+    "options": [
+      "企业消防队",
+      "专职消防队 ",
+      "公安消防队",
+      "专业消防队 "
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 222,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，公安机关及其消防机构应当加强( ) 的宣传",
+    "options": [
+      "消防法律、法规 ",
+      "消防安全知识",
+      "灭火技能",
+      "火场逃生"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 223,
+    "type": "单选题",
+    "question": "任何单位、个人都有维护消防安全、保护 ( ) 、预防火灾、报告火警的义务。 ",
+    "options": [
+      "消防环境",
+      "消防设施 ",
+      "公共设施 ",
+      "公共财产 "
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 224,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，公安机关消防机构进行消防设计审核，消防验收和消 防安全检查等，（）收取费用。 ",
+    "options": [
+      "不得 ",
+      "可以",
+      "应当 ",
+      "视情"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 225,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，（） 在具有火灾、爆炸危险的场所吸烟、使用明火。",
+    "options": [
+      "可以",
+      "允许 ",
+      "不得",
+      "禁止"
+    ],
+    "answer": "D",
+    "originalAnswer": "D",
+    "convertedAnswer": [
+      3
+    ]
+  },
+  {
+    "id": 226,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，机关、团体、企业、事业等单位对建筑消防设施 （ ）至少进行一次全面检测。 ",
+    "options": [
+      "每季度",
+      "每半年 ",
+      "每年",
+      "每月"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 227,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，消防安全重点单位实行 （ ） 防火巡查，并建立巡查记录。",
+    "options": [
+      "每日",
+      "每小时 ",
+      "每两小时",
+      "每周"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 228,
+    "type": "单选题",
+    "question": "《中华人民共和国消防法》规定，( ) 的门窗不得设置影响逃生和灭火救援的障碍物。 ",
+    "options": [
+      "人员密集场所 ",
+      "居民楼 ",
+      "学校的实验室",
+      "医院的行政楼"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 229,
+    "type": "单选题",
+    "question": " 《中华人民共和国消防法》规定，(  ) 的场所不得与居住场所设置在同一建筑物内，并应当与居住场所保持安全距离。 ",
+    "options": [
+      "人员密集 ",
+      "生产、储存、经营易燃易爆危险品 ",
+      "公共娱乐",
+      "歌舞、娱乐、放映 "
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 230,
+    "type": "单选题",
+    "question": "根据《浙江省防汛防台抗旱预案管理实施细则》，不同主体编制的防汛\n预案内容应有差别，（ ）侧重于工作职责分解，预警信息传播、险情灾情报告、人员转移安置等具体措施落实和险情先期处置。",
+    "options": [
+      "省市级预案",
+      "县级预案",
+      "乡镇级预案",
+      "企业预案"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 231,
+    "type": "单选题",
+    "question": "根据《浙江省防汛防台抗旱预案管理实施细则》，不同主体编制的防汛\n预案内容应有差别，（ ）围绕自保自救，侧重于人员及财产保安，并防止引发公共安全事件。",
+    "options": [
+      "企事业单位预案",
+      "县级预案",
+      "工程管理单位预案",
+      "村级预案"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 232,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，（）对在应急救援工作中伤亡的人员依法给予抚恤。",
+    "options": [
+      "国务院",
+      "民政部门",
+      "县级以上人民政府",
+      "财政部门"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 233,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，（）建立全国统一的突发事件信息系统。",
+    "options": [
+      "国务院",
+      "应急管理部",
+      "公安部",
+      "县级以上人民政府"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 234,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，（）应当建立或者确定本地区统一的突发事件信息系统，汇集、储存、分析、传输有关突发事件的信息",
+    "options": [
+      "国务院",
+      "县级以上地方各级人民政府",
+      "各地应急管理部门",
+      "各地公安部门"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 235,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，安全社会危害程度、影响范围等因素，自然灾害、事故灾难、公共卫生事件分为（）。",
+    "options": [
+      "五级",
+      "四级",
+      "三级",
+      "二级"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 236,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，负责制定国家突发事件总体应急预案的是（）",
+    "options": [
+      "国务院",
+      "国务院安委会",
+      "应急管理部",
+      "安监总局"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 237,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，突发事件应对工作实行（）为主、预防与应急相结合的原则。",
+    "options": [
+      "应急",
+      "预防为主，防消结合",
+      "救援",
+      "善后"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 238,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，下列表述不正确的是（）。",
+    "options": [
+      "乡政府应当组织开展应急知识的宣传普及活动",
+      "街道办事处应当组织开展必要的应急演练",
+      "新闻媒体开展突发事件应急宣传可适当收取费用",
+      "区政府开展应急预案演练后对预案暴露的问题进行修订完善"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 239,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，下列关于突发事件信息系统的说法，正确的是（）。",
+    "options": [
+      "应急管理部建立全国统一的突发事件信息系统",
+      "突发事件信息系统应加强跨部门、跨地区的信息交流与情报合作，实现互联互通",
+      "突发事件信息系统仅能用来汇集、储存有关突发事件信息，不具备其他功能",
+      "甲县照搬照抄外省乙县应急预案"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 240,
+    "type": "单选题",
+    "question": "根据《突发事件应对法》，下列关于应急救援队伍的说法，正确的是（）。",
+    "options": [
+      "乡镇和街道办事处均应当建立综合性应急救援队伍",
+      "县级政府有关部门均应当设立专业应急救援队伍",
+      "单位应当为专职应急救援人员购买人身意外伤害保险",
+      "企业自有应急救援队伍可以不组织训练"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 241,
+    "type": "单选题",
+    "question": "根据《中共中央国务院关于推进安全生产领域改革发展的意见》，（）统筹提出安全生产强制性国家标准立项计划，国务院标准化行政主管部门负责及时立项、编号、对外通报、批准并发布。",
+    "options": [
+      "国务院安全生产监督管理部门",
+      "有关部门",
+      "国务院标准化行政主管部门",
+      "国务院安委会"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 242,
+    "type": "单选题",
+    "question": "根据《中共中央国务院关于推进安全生产领域改革发展的意见》，党政主要负责人是本地区安全生产第一责任人，班子其他成员对分管范围内的安全生产工作负（）责任。",
+    "options": [
+      "直接",
+      "间接",
+      "次要",
+      "领导"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 243,
+    "type": "单选题",
+    "question": "根据《中共中央国务院关于推进安全生产领域改革发展的意见》，建立健全安全生产法律法规立改废释工作协调机制。加强涉及安全生产相关法规（）审查，增强安全生产法制建设的系统性、可操作性。",
+    "options": [
+      "合法性",
+      "合宪性",
+      "一致性",
+      "合规性"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 244,
+    "type": "单选题",
+    "question": "根据《中共中央国务院关于推进安全生产领域改革发展的意见》，实行党政领导干部任期安全生产责任制，日常工作依责尽职、发生事故依责追究。依法依规制定各有关部门安全生产权力和责任清单，尽职照单免责、失职照单问责。建立企业生产经营（）安全责任追溯制度。",
+    "options": [
+      "全过程",
+      "全领域",
+      "全方位",
+      "全方面"
+    ],
+    "answer": "A",
+    "originalAnswer": "A",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 245,
+    "type": "单选题",
+    "question": "《中共中央国务院关于推进安全生产领域改革发展的意见》指出，到（）年，安全生产监管体制机制基本成熟，法律制度基本完善，全国生产安全事故总量明显减少，重特大生产安全事故频发势头得到有效遏制，安全生产整体水平与全面建成小康社会目标相适应。",
+    "options": [
+      "2025",
+      "2030",
+      "2050",
+      "2020"
+    ],
+    "answer": "C",
+    "originalAnswer": "C",
+    "convertedAnswer": [
+      2
+    ]
+  },
+  {
+    "id": 246,
+    "type": "单选题",
+    "question": "《中共中央国务院关于推进安全生产领域改革发展的意见》指出，到2030年，（），全民安全文明素质全面提升，安全生产保障能力显著增强，为实现中华民族伟大复兴的中国梦奠定稳固可靠的安全生产基础。",
+    "options": [
+      "安全生产监管体制机制基本成熟",
+      "实现安全生产治理体系和治理能力现代化",
+      "法律制度基本完善",
+      "人员伤亡进一步降低"
+    ],
+    "answer": "B",
+    "originalAnswer": "B",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 247,
+    "type": "判断题",
+    "question": "单级单吸离心泵的“单级”指的是水从叶轮的一侧吸入。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 248,
+    "type": "判断题",
+    "question": "泵常用的轴封形式分为填料密封和机械密封。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 249,
+    "type": "判断题",
+    "question": "在有压管路系统中，当其流速由于某种原因发生突然变化时，会引起管中压力突然变化的现象，称为汽蚀现象。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 250,
+    "type": "判断题",
+    "question": "在压力管道中，由于流速的剧烈变化而引起一系列急剧的压力交替升降的水力冲击现象，称为水锤。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 251,
+    "type": "判断题",
+    "question": "水泵并联运行可增加干管上的流量 和扬程。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 252,
+    "type": "判断题",
+    "question": "相同的水泵采用填料密封结构比机械密封结构效率更高",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 253,
+    "type": "判断题",
+    "question": "当厂用变压器出现低压侧电压值偏高时，可将高压侧的调压开关调低一档",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 254,
+    "type": "判断题",
+    "question": "在交流电路中，无功功率分量越低，功率因素就越高。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 255,
+    "type": "判断题",
+    "question": "三相电动机的电源电压偏差值不允许大于5%。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 256,
+    "type": "判断题",
+    "question": "在供电规则中，规定高压用户必须保证功率因素在0.9以上。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 257,
+    "type": "判断题",
+    "question": "效率曲线Q-η的顶峰处工作效率最高，其余各点都比它低，较理想状态是水泵运行在高效区。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 258,
+    "type": "判断题",
+    "question": "高压电动机保护装置，一般采用过电流和电流速断保护作为主保护。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 259,
+    "type": "判断题",
+    "question": "水泵转速降低后，水泵的出水量也随之下降。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 260,
+    "type": "判断题",
+    "question": "变频调速运行方式没有转差损失，所以效率较高，但要求电动机必须是绕线式转子。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 261,
+    "type": "判断题",
+    "question": "水泵调速后，水泵电动机的输入功率将随之降低",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 262,
+    "type": "判断题",
+    "question": "大中型水泵一般采用滚动轴承，而小型水泵一般采用滑动轴承。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 263,
+    "type": "判断题",
+    "question": "水泵系统工作过程中，水泵内发生激烈的喘振声，说明水泵内真空度很高，存在汽蚀现象。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 264,
+    "type": "判断题",
+    "question": "采用电流比为100/5的电流互感器测得二次电流值为2.5A，此时一次回路实际电流值为50A.",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 265,
+    "type": "判断题",
+    "question": "在泵运行时，其出口压力是恒定的，否则就需停泵检查原因。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 266,
+    "type": "判断题",
+    "question": "在泵运行时，盘根有少许漏水是正常的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 267,
+    "type": "判断题",
+    "question": "泵的允许汽蚀余量NPSH小于必需汽蚀余量（NPSH）R。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 268,
+    "type": "判断题",
+    "question": "静水压强总是垂直于作用面的，或者说静水压强方向与作用面的内法线方向重合",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 269,
+    "type": "判断题",
+    "question": "电路中有电压必定有电流",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 270,
+    "type": "判断题",
+    "question": "电压互感器可将大电流变换成小电流。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 271,
+    "type": "判断题",
+    "question": "任何机器在拆卸前必须切断电源，并挂上警告的标志。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 272,
+    "type": "判断题",
+    "question": "全压起动线路是泵站中简单而常用的单向起动控制电路。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 273,
+    "type": "判断题",
+    "question": "在正常情况下，变压器的负荷不应大于其额定负荷。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 274,
+    "type": "判断题",
+    "question": "隔离开关使配电线路有明显的断路点。 ",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 275,
+    "type": "判断题",
+    "question": "零件图的内容应包括：图形、尺寸、技术要求。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "B ",
+    "originalAnswer": "B ",
+    "convertedAnswer": []
+  },
+  {
+    "id": 276,
+    "type": "判断题",
+    "question": "三视图之间的投影规律简称“长对正、高平齐、宽相等”。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 277,
+    "type": "判断题",
+    "question": "电压表与被测电路并联。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 278,
+    "type": "判断题",
+    "question": "正弦交流电的三要素为最大值、周期和初相角。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 279,
+    "type": "判断题",
+    "question": "在电气设备上工作的技术措施为：停电、验电、放电、装设接地线、悬挂标示牌和装设遮栏。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 280,
+    "type": "判断题",
+    "question": "混凝作用是降低水中胶体及悬浮杂质的稳定性，然后使它们絮凝成粗大絮体，便于从水中分离。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 281,
+    "type": "判断题",
+    "question": "聚丙烯酰胺是一种助凝剂。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 282,
+    "type": "判断题",
+    "question": "混凝剂与原水混合要快速均匀，以提高反应效果",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 283,
+    "type": "判断题",
+    "question": "电动机试运转时，允许其电流值大于额定值。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 284,
+    "type": "判断题",
+    "question": "轴流泵中的导叶体是将液体的速度能转化为压力能，以尽可能地减少水力损失。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 285,
+    "type": "判断题",
+    "question": "中性线的作用是为了防止触电事故的发生。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 286,
+    "type": "判断题",
+    "question": "晶闸管在工作时有饱和和截止两种状态。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 287,
+    "type": "判断题",
+    "question": "电力拖动主要由电动机、控制设备、传动装置及生产机械组成。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 288,
+    "type": "判断题",
+    "question": "当海拔及温度变化时，水泵样本上规定的允许吸上真空度依然不变。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 289,
+    "type": "判断题",
+    "question": "水泵的性能曲线实质是液体在泵内运动规律的外部表现形式。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 290,
+    "type": "判断题",
+    "question": "三相负荷分布不均衡，将增大线路电压的偏移。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 291,
+    "type": "判断题",
+    "question": "管道系统中的底阀一般应水平安装。  ",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 292,
+    "type": "判断题",
+    "question": "电磁流量变送器是利用法拉第电磁感应定律制成的。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 293,
+    "type": "判断题",
+    "question": "止回阀的作用是阻止液体倒流。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 294,
+    "type": "判断题",
+    "question": "确保各类水泵安全运行的极限水位称为技术水位。 ",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 295,
+    "type": "判断题",
+    "question": "泵站设备的定期检查是一种有计划的预防性检查。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 296,
+    "type": "判断题",
+    "question": "测量方法按照得到测量结果的程序可分为直接测量法、间接测量法和组合测量法。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 297,
+    "type": "判断题",
+    "question": "中性点运行方式只有一种，是电源中性点直接接地。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 298,
+    "type": "判断题",
+    "question": "PDCA循环法是全面质量管理的基本方法。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 299,
+    "type": "判断题",
+    "question": "为尽量减少对出水量的影响，滤池反冲洗应尽量在供水高峰期进行。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 300,
+    "type": "判断题",
+    "question": "两个滤池可同时进行反冲洗操作",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 301,
+    "type": "判断题",
+    "question": "原水进水量的大小几乎不对折板反应池絮凝效果产生影响。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 302,
+    "type": "判断题",
+    "question": "变频泵实际运行频率变化后，水泵效率基本不变。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 303,
+    "type": "判断题",
+    "question": "隔膜计量泵调节输出流量时，只需要调节隔膜计量泵电机频率。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 304,
+    "type": "判断题",
+    "question": "同一台水泵的实际出水流量是基本不变的，不会随着出水总管压力的变化而变化",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 305,
+    "type": "判断题",
+    "question": "根据调度指令，修改了变频泵频率，确认频率已修改，就可确保该项操作已完成。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 306,
+    "type": "判断题",
+    "question": "在剖视图中，零件后部的不见轮廓线、虚线一律省略不画。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 307,
+    "type": "判断题",
+    "question": "在不可压缩液体恒定总流中，任意两个过水断面所通过的流量相等。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 308,
+    "type": "判断题",
+    "question": "在不可压缩液体恒定总流中，任意两个过水断面，其平均流速的大小与过水断面面积成正比。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 309,
+    "type": "判断题",
+    "question": "通常，6KV电压等级的电气设备测绝缘选用500V摇表。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 310,
+    "type": "判断题",
+    "question": "水的物理性质主要有：密度、粘滞性、水的膨胀性与压缩性、水的表面张力",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 311,
+    "type": "判断题",
+    "question": "配水管网的建立主要包含：需水量确定、配水管网初步定线、平差计算、管网实施",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 312,
+    "type": "判断题",
+    "question": "单位时间里通过导体任一横截面电荷数量为电流强度。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 313,
+    "type": "判断题",
+    "question": "仪表的量程就是它所能测量的范围。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 314,
+    "type": "判断题",
+    "question": "调节阀的稳定性，是指阀在信号压力不变时，能否抵抗各种干扰的性能。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 315,
+    "type": "判断题",
+    "question": "一般情况下用热电阻测温度较低的介质，而热电偶测温度较高的介质。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 316,
+    "type": "判断题",
+    "question": "屏蔽电缆及屏蔽电线的屏蔽层必须接地，接地点应在控制室一侧。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 317,
+    "type": "判断题",
+    "question": "数模转换就是A/D转换。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 318,
+    "type": "判断题",
+    "question": "电磁流量计不能用来测量蒸汽。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 319,
+    "type": "判断题",
+    "question": "用电磁流量计测量液体流量时，一定要求被测介质管道是满管状态。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 320,
+    "type": "判断题",
+    "question": "测量值小数点后的位数愈多，测量愈精确。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 321,
+    "type": "判断题",
+    "question": "压力取压管应插入管道设备的内壁。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 322,
+    "type": "判断题",
+    "question": "数字显示仪表测量精度比模拟显示仪表高。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 323,
+    "type": "判断题",
+    "question": "仪表电缆对线路电阻要求较高，而对其耐电压值要求不高。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "正确",
+    "originalAnswer": "正确",
+    "convertedAnswer": [
+      0
+    ]
+  },
+  {
+    "id": 324,
+    "type": "判断题",
+    "question": "为了防止线路之间的相互干扰，电源线与信号线不得穿同一根管，但补偿导线、本安仪表的线路、联锁报警线可以穿在同一根管子。",
+    "options": [
+      "正确",
+      "错误"
+    ],
+    "answer": "错误",
+    "originalAnswer": "错误",
+    "convertedAnswer": [
+      1
+    ]
+  },
+  {
+    "id": 325,
+    "type": "多选题",
+    "question": "给水水源可分为哪几种（     ）",
+    "options": [
+      "地下水源",
+      "地面水源"
+    ],
+    "answer": "A|B",
+    "originalAnswer": "A|B",
+    "convertedAnswer": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": 326,
+    "type": "多选题",
+    "question": "沉淀的类型有哪几种？（      ）",
+    "options": [
+      "自然沉淀",
+      "混凝沉淀",
+      "化学沉淀"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 327,
+    "type": "多选题",
+    "question": "测试仪器仪表的测量误差有哪些？（      )",
+    "options": [
+      "系统误差",
+      "偶然误差",
+      "疏忽误差",
+      "指示误差"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 328,
+    "type": "多选题",
+    "question": "混合搅拌机巡查要点",
+    "options": [
+      "声音",
+      "电流",
+      "电机温度",
+      "润滑剂"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 329,
+    "type": "多选题",
+    "question": "长时间前加氯没有投加会有什么后果",
+    "options": [
+      "滤前水中藻类增加",
+      "滤池过滤性能下降",
+      "后加氯投加量上升",
+      "几乎没有影响"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 330,
+    "type": "多选题",
+    "question": "离心泵启动前准备工作应至少包含（       ）",
+    "options": [
+      "吸水井液位检查",
+      "电源开关状态检查",
+      "进出水阀门状态确认",
+      "控制模式确认"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 331,
+    "type": "多选题",
+    "question": "净水厂清水泵突然全部停机，其他工艺环节应如何处理",
+    "options": [
+      "如果其他工艺环节设备正常，且清水池液位较高，应停止进水处理。",
+      "如果其他工艺环节设备正常，且清水池液位较低，可继续进水处理。",
+      "污泥处理系统可继续运行",
+      "应立即关闭滤池出水阀，防止清水池溢出。"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 332,
+    "type": "多选题",
+    "question": "清水泵启动完成后要将哪些数据进行记录",
+    "options": [
+      "出水瞬时流量",
+      "出水瞬时压力",
+      "清水泵电流",
+      "泵开启时间"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 333,
+    "type": "多选题",
+    "question": "属于班组交接班记录的内容是(　　)。",
+    "options": [
+      "生产运行",
+      "设备运行",
+      "出勤情况",
+      "安全学习"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 334,
+    "type": "多选题",
+    "question": "HSE体系文件主要包括(　　)。",
+    "options": [
+      "管理手册",
+      "程序文件",
+      "作业文件",
+      "法律法规"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 335,
+    "type": "多选题",
+    "question": "在泵检修完工后，其施工现场的验收标准为(　　)。",
+    "options": [
+      "现场清洁无油污",
+      "零附件齐全好用",
+      "连接螺丝齐全、满扣、整齐、坚固",
+      "旧配件现场摆放整齐"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 336,
+    "type": "多选题",
+    "question": "在泵检修完工后，其检修质量的验收标准为(　　)。",
+    "options": [
+      "转子径向轴向跳动符合标准",
+      "配合零部件间隙符合标准",
+      "压力表温度表齐全且校验准确",
+      "控制和联锁系统验收合格"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 337,
+    "type": "多选题",
+    "question": "下列各种方法中，(　　)可调节离心泵装置的出口流量。",
+    "options": [
+      "泵并联",
+      "泵串联",
+      "阀门控制",
+      "减少多级泵的级数"
+    ],
+    "answer": "A|C",
+    "originalAnswer": "A|C",
+    "convertedAnswer": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": 338,
+    "type": "多选题",
+    "question": "下列各种方法中，(　　)可调节离心泵装置的扬程。",
+    "options": [
+      "泵并联",
+      "泵串联",
+      "阀门控制",
+      "减少多级泵的级数"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 339,
+    "type": "多选题",
+    "question": "异步电动机由(　　)组成。",
+    "options": [
+      "定子",
+      "转子",
+      "端盖",
+      "励磁机"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 340,
+    "type": "多选题",
+    "question": "常规水处理方法有（  ）",
+    "options": [
+      "混凝",
+      "沉淀",
+      "过滤",
+      "消毒"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 341,
+    "type": "多选题",
+    "question": "深度处理方法有（    ）",
+    "options": [
+      "活性炭吸附法",
+      "臭氧氧化法",
+      "臭氧-粒状活性炭联用法",
+      "膜技术"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 342,
+    "type": "多选题",
+    "question": "常用混凝剂有（　　　）",
+    "options": [
+      "聚合氯化铝",
+      "硫酸铝",
+      "聚丙烯酰胺",
+      "聚合硫酸铁"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 343,
+    "type": "多选题",
+    "question": "絮凝池（反应池）形式较多，常见的有（　　）",
+    "options": [
+      "沉淀池",
+      "折板反应池",
+      "隔板反应池",
+      "网格絮凝池"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 344,
+    "type": "多选题",
+    "question": "滤池管理的内容主要有（　　　）",
+    "options": [
+      "滤速测定",
+      "冲洗强度的测定",
+      "膨胀率的测定",
+      "含泥率的测定"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 345,
+    "type": "多选题",
+    "question": "滤速逐渐降低周期下降的主要原因有（　　　）",
+    "options": [
+      "冲洗不良",
+      "滤层积泥",
+      "长满青苔",
+      "滤料颗粒破碎"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 346,
+    "type": "多选题",
+    "question": "膜处理的优点主要有（　　）",
+    "options": [
+      "出水水质稳定，受进水水质波动的影响小。",
+      "出水生物稳定性好",
+      "减少消毒副产物的产生",
+      "减少用地，易于实现自动化。"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 347,
+    "type": "多选题",
+    "question": "影响生物预处理效果的因素主要有（　　　）",
+    "options": [
+      "温度",
+      "停留时间",
+      "Ｐｈ值",
+      "溶解氧"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 348,
+    "type": "多选题",
+    "question": "供水企业的调度按过程可分为（　　　　）方面",
+    "options": [
+      "维修调度",
+      "原水调度",
+      "生产调度",
+      "供水调度"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 349,
+    "type": "多选题",
+    "question": "为了提高经济调度水平，应对供水设施的（　　　）工作性能实行全方位考核，进行统一调整、综合平衡",
+    "options": [
+      "水泵机组",
+      "管路",
+      "清水池",
+      "阀门"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 350,
+    "type": "多选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，取水许可应当首先满足城乡居民生活用水，并兼顾（）、生态与环境用水以及（ ）等需要。",
+    "options": [
+      "航运",
+      "建筑业",
+      "工业",
+      "农业"
+    ],
+    "answer": "A|C|D",
+    "originalAnswer": "A|C|D",
+    "convertedAnswer": [
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 351,
+    "type": "多选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，实施取水许可必须符合（）\n和水功能区划，遵守依照《中华人民共和国水法》规定批准的水量分配方案；尚\n未制定水量分配方案的，应当遵守有关地方人民政府间签订的协议",
+    "options": [
+      "区域综合规划",
+      "水资源综合规划",
+      "流域综合规划",
+      "水中长期供求规划"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 352,
+    "type": "多选题",
+    "question": "根据《取水许可和水资源费征收管理条例》，审批机关受理取水申请后，应\n当对取水申请材料进行全面审查，并综合考虑取水可能对（）和（）带来的影响，决定是否批准取水申请。",
+    "options": [
+      "水资源的开发",
+      "水资源的节约保护",
+      "水资源的利用",
+      "经济社会发展"
+    ],
+    "answer": "B|D",
+    "originalAnswer": "B|D",
+    "convertedAnswer": [
+      1,
+      3
+    ]
+  },
+  {
+    "id": 353,
+    "type": "多选题",
+    "question": " 根据《取水许可和水资源费征收管理条例》，征收的水资源费应当全额纳入\n财政预算，由财政部门按照批准的部门财政预算统筹安排，主要用于（ )和管\n理，也可以用于水资源的合理开发。",
+    "options": [
+      "水资源的开发",
+      "水资源的使用",
+      "水资源的节约",
+      "保护"
+    ],
+    "answer": "C|D",
+    "originalAnswer": "C|D",
+    "convertedAnswer": [
+      2,
+      3
+    ]
+  },
+  {
+    "id": 354,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家保护水资源，采取有效措施，（），\n防治水土流失和水体污染，改善生态环境。",
+    "options": [
+      "植树种草",
+      "围湖造田",
+      "保护植被",
+      "涵养水源"
+    ],
+    "answer": "A|C|D",
+    "originalAnswer": "A|C|D",
+    "convertedAnswer": [
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 355,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家对水资源依法实行取水许可制度和有\n偿使用制度。但是，农村集体经济组织及其成员使用本集体经济组织的（）\n中的水的除外。国务院水行政主管部门负责全国取水许可制度和水资源有偿使用制度的组织实施。",
+    "options": [
+      "河道",
+      "水塘",
+      "海塘",
+      "水库"
+    ],
+    "answer": "B|D",
+    "originalAnswer": "B|D",
+    "convertedAnswer": [
+      1,
+      3
+    ]
+  },
+  {
+    "id": 356,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家鼓励和支持开发、利用、节约、保护、\n管理（）和（）的先进科学技术的研究、推广和应用。",
+    "options": [
+      "水资源",
+      "防治水害",
+      "水利设施",
+      "防洪设施"
+    ],
+    "answer": "A|B",
+    "originalAnswer": "A|B",
+    "convertedAnswer": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": 357,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家制定全国水资源战略规划。开发、利\n用、节约、保护水资源和防治水害，应当按照流域、区域统一制定规划。规划分\n为(）和( ）。流域规划包括（ )和（ )；区域规划包括区域综合规划和区域专\n业规划。",
+    "options": [
+      "流域综合规划",
+      "流域规划",
+      "区域规划",
+      "流域专业规划"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 358,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：流域范围内的区域规划应当服从（ )，专\n业规划应当服从( ）",
+    "options": [
+      "流域规划",
+      "专业规划",
+      "综合规划",
+      "总体规划"
+    ],
+    "answer": "A|C",
+    "originalAnswer": "A|C",
+    "convertedAnswer": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": 359,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：开发、利用水资源，应当首先满足城乡居\n民生活用水，并兼顾（ )以及（ )等需要。 在干旱和半干旱地区开\n发、利用水资源，应当充分考虑生态环境用水需要。",
+    "options": [
+      "航运",
+      "农业",
+      "工业",
+      "生态环境用水"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 360,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：跨流域调水，应当进行（）和（），统筹\n兼顾调出和调入流域的用水需要，防止对生态环境造成破坏。",
+    "options": [
+      "局部规划",
+      "全面规划",
+      "科学论证",
+      "统筹兼顾"
+    ],
+    "answer": "B|C",
+    "originalAnswer": "B|C",
+    "convertedAnswer": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": 361,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：在水资源短缺的地区，国家鼓励对雨水和\n微咸水的（）和对海水的利用、淡化。",
+    "options": [
+      "开发",
+      "收集",
+      "整治",
+      "利用"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 362,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：任何单位和个人（），不得损害公共利\n益和他人的合法权益。",
+    "options": [
+      "排水",
+      "引水",
+      "截（蓄）水",
+      "防洪"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 363,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家建立饮用水水源保护区制度。省、自\n治区、直辖市人民政府应当划定饮用水水源保护区，并采取措施，防止（）、和\n（），保证城乡居民饮用水安全",
+    "options": [
+      "水体污染",
+      "水源枯竭",
+      "水体富营养",
+      "水源被另作他用"
+    ],
+    "answer": "A|B",
+    "originalAnswer": "A|B",
+    "convertedAnswer": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": 364,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：在地下水超采地区，县级以上地方人民政\n府应当采取措施，严格控制开采地下水。在地下水严重超采地区，经省、自治区、\n直辖市人民政府批准，可以划定（）",
+    "options": [
+      "地下水禁止开采",
+      "限制开采区",
+      "地下水定期开采",
+      "暂停开采"
+    ],
+    "answer": "A|B",
+    "originalAnswer": "A|B",
+    "convertedAnswer": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": 365,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：国家对用水实行（ ）相结合的制\n度.",
+    "options": [
+      "总量控制",
+      "总量管理",
+      "定额控制",
+      "定额管理"
+    ],
+    "answer": "A|D",
+    "originalAnswer": "A|D",
+    "convertedAnswer": [
+      0,
+      3
+    ]
+  },
+  {
+    "id": 366,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：用水应当计量，并按照批准的用水计划用\n水。用水实行（）制度",
+    "options": [
+      "计量收费",
+      "超定额累进加价",
+      "分类收费",
+      "限额收费"
+    ],
+    "answer": "A|B",
+    "originalAnswer": "A|B",
+    "convertedAnswer": [
+      0,
+      1
+    ]
+  },
+  {
+    "id": 367,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：城市人民政府应当因地制宜采取有效措施，\n推广节水型生活用水器具，降低城市供水管网漏失率，提高生活用水效率；加强（ ），鼓励( ），提高污水再生利用率。",
+    "options": [
+      "城市污水集中处理",
+      "咸水淡化",
+      "使用再生水",
+      "雨水利用"
+    ],
+    "answer": "A|C",
+    "originalAnswer": "A|C",
+    "convertedAnswer": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": 368,
+    "type": "多选题",
+    "question": "《中华人民共和国水法》规定：使用水工程供应的水，应当按照国家规定\n向供水单位缴纳水费。供水价格应当按照（）的原则确定。",
+    "options": [
+      "补偿成本",
+      "优质优价",
+      "合理收益",
+      "公平负担"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 369,
+    "type": "多选题",
+    "question": "《中华人民共和国水污染防治法》规定：水污染防治应当坚持的（）\n原则",
+    "options": [
+      "预防为主",
+      "防治结合",
+      " 综合治理",
+      "统一规划"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 370,
+    "type": "多选题",
+    "question": "《中华人民共和国水污染防治法》规定：水污染防治应当坚持预防为主、\n防治结合、综合治理的原则，优先保护( )，严格( )，防治（ ），积极推进生态\n治理工程建设，预防、控制和减少水环境污染和生态破坏。",
+    "options": [
+      "饮用水水源",
+      "控制工业污染",
+      "城镇生活污染",
+      "农业面源污染"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 371,
+    "type": "多选题",
+    "question": "《中华人民共和国水污染防治法》规定：排放水污染物，不得超过国家或\n者地方规定的(   )。",
+    "options": [
+      "限定排放指标",
+      "允许排放量",
+      "水污染物排放标准",
+      "重点水污染物排放总量控制指标"
+    ],
+    "answer": "C|D",
+    "originalAnswer": "C|D",
+    "convertedAnswer": [
+      2,
+      3
+    ]
+  },
+  {
+    "id": 372,
+    "type": "多选题",
+    "question": "《中华人民共和国水污染防治法》规定：国家建立 ( )制度。",
+    "options": [
+      "环境监测",
+      "水环境质量监测",
+      "水污染物排放监测",
+      "排放污染物含量检测"
+    ],
+    "answer": "B|C",
+    "originalAnswer": "B|C",
+    "convertedAnswer": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": 373,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：安全生产管理，坚持（ ）的方针。",
+    "options": [
+      "安全第一",
+      "以人为本",
+      "预防为主",
+      "全面规划"
+    ],
+    "answer": "A|C",
+    "originalAnswer": "A|C",
+    "convertedAnswer": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": 374,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：国家对在（）等方面取得显著成绩的单位和个人，给予奖励。",
+    "options": [
+      "改善安全生产条件",
+      "防止生产安全事故",
+      "参加抢险救护",
+      "安全生产责任"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 375,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位的主要负责人对本单位安全生产工作负有下列职责：（ ）",
+    "options": [
+      "建立、健全本单位安全生产责任制",
+      "建立、健全本单位安全生产规范",
+      "保证本单位安全生产投入的有效实施",
+      "保证本单位安全生产投入的有效措施"
+    ],
+    "answer": "A|C",
+    "originalAnswer": "A|C",
+    "convertedAnswer": [
+      0,
+      2
+    ]
+  },
+  {
+    "id": 376,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位应当对从业人员进行安全生产教育和培训保证从业人员（ ）。未经安全生产教育和培训合格的从业人员，不得上岗作业。",
+    "options": [
+      "具备必要的安全生产知识",
+      "熟悉有关的安全生产规章制度",
+      "熟悉有关的安全操作规程",
+      "掌握本岗位的安全操作技能"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 377,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位使用的涉及生命安全、危险性较大的特种设备，以及危险物品的容器、运输工具，必须按照国家有关规定，由专业生产单位生产，并经取得（ ），取得安全使用证或者安全标志，方可投入使用。检测、检验机构对检测、检验结果负责。",
+    "options": [
+      "专业资质的检测",
+      "检验机构检测",
+      "检验优秀",
+      "检验合格"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 378,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产、经营、储存、使用危险物品的（ ）不得与员工宿舍在同一座建筑物内，并应当与员工宿舍保持安全距离。",
+    "options": [
+      "工厂",
+      "车间",
+      "商店",
+      "仓库"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 379,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位进行（ ）等危险作业，应当安排专门人员进行现场安全管理，确保操作规程的遵守和安全措施的落\n实。",
+    "options": [
+      "取土",
+      "爆破",
+      "吊装",
+      "灌桩"
+    ],
+    "answer": "B|C",
+    "originalAnswer": "B|C",
+    "convertedAnswer": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": 380,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位应当教育和督促从业人员严格执行本单位的安全生产规章制度和安全操作规程；并向从业人员如实告知（ ）存在的危险因素、防范措施以及事故应急措施。",
+    "options": [
+      "作业场所",
+      "生产制度",
+      "单位部门",
+      "工作岗位"
+    ],
+    "answer": "A|D",
+    "originalAnswer": "A|D",
+    "convertedAnswer": [
+      0,
+      3
+    ]
+  },
+  {
+    "id": 381,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位必须为从业人员提供符合国家标准或者行业标准的劳动防护用品，并（）从业人员按照使用规则佩戴、使用",
+    "options": [
+      "培训",
+      "管理",
+      "监督",
+      "教育"
+    ],
+    "answer": "C|D",
+    "originalAnswer": "C|D",
+    "convertedAnswer": [
+      2,
+      3
+    ]
+  },
+  {
+    "id": 382,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位不得将（）发包或者出租给不具备安全生产条件或者相应资质的单位或者个人。",
+    "options": [
+      "承包项目",
+      "生产经营项目",
+      "场所",
+      "设备"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 383,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位的从业人员有权了解其作业场所和工作岗位存在的（  ），有权对本单位的安全生产工作提出建议。",
+    "options": [
+      "危险因素",
+      "应急预案",
+      "防范措施",
+      "事故应急措施"
+    ],
+    "answer": "A|C|D",
+    "originalAnswer": "A|C|D",
+    "convertedAnswer": [
+      0,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 384,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：工会有权对建设项目的安全设施与\n主体工程（ ）进行监督，提出意见。",
+    "options": [
+      "同时管理",
+      "同时设计",
+      "同时施工",
+      "同时投入生产和使用"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 385,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：工会对生产经营单位违反安全生产法律、法规，侵犯从业人员合法权益的行为，有权要求纠正；发现生产经营单位（）时，有权提出解决的建议，生产经营单位应当及时研究答复。",
+    "options": [
+      "违章指挥",
+      "强令冒险作业",
+      "强令作业",
+      "发现事故隐患"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 386,
+    "type": "多选题",
+    "question": "《中华人民共和国安全生产法》规定：生产经营单位发生生产安全事故后，事故现场有关人员应当立即报告本单位负责人。单位负责人接到事故报告后，应当迅速采取有效措施，（ ），并按照国家有关规定立即如实报告当地负有安全生产监督管理职责的部门，不得隐瞒不报、谎报或者拖延不报，不得故意破坏事故现场、毁灭有关证据。",
+    "options": [
+      "组织抢救",
+      "防止事故扩大",
+      "减少人员伤亡",
+      "财产损失"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 387,
+    "type": "多选题",
+    "question": "根据《中华人民共和国安全生产法》，生产经营单位有下列行为之一的，责令限期改正；逾期未改正的，责令停产停业整顿，可以并处二万元以下的罚款：\n（）",
+    "options": [
+      "未按照规定设立安全生产管理机构或者配备安全生产管理人员的；",
+      "危险物品的生产、经营、储存单位以及矿山、建筑施工单位的主要负责人和安全生产管理人员未按照规定经考核合格的；",
+      "未按照《中华人民共和国安全生产法》第二十一条、第二十二条的规定对从业人员进行安全生产教育和培训，或者未按照本法第三十六条的规定如实告知从业人员有关的安全生产事项的；",
+      "特种作业人员未按照规定经专门的安全作业培训并取得特种作业操作资格证书，上岗作业的。"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 388,
+    "type": "多选题",
+    "question": "根据《中华人民共和国安全生产法》，生产经营单位未与承包单位、承租单位签订专门的安全生产管理协议或者未在（ ）中明确各自的安全生产管理职责，或者未对承包单位、承租单位的安全生产统一协调、管理的，责令限期改正；逾期未改正的，责令停产停业整顿。",
+    "options": [
+      "承包协议",
+      "承包合同",
+      "租赁合同",
+      "租赁协议"
+    ],
+    "answer": "B|C",
+    "originalAnswer": "B|C",
+    "convertedAnswer": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": 389,
+    "type": "多选题",
+    "question": "根据《中华人民共和国安全生产法》，生产经营单位新建、改建、扩建工程项目（以下统称建设项目）的安全设施，必须与主体工程（）。",
+    "options": [
+      "同时设计",
+      "同时施工",
+      "同时投入生产",
+      "同时投入使用"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 390,
+    "type": "多选题",
+    "question": "根据《中华人民共和国安全生产法》，下列关于生产经营单位对重大危险源管理的说法，正确的是（）。",
+    "options": [
+      "登记建档",
+      "定期进行检测",
+      "定期进行评估",
+      "制定专项应急预案"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 391,
+    "type": "多选题",
+    "question": "选择题：根据《中华人民共和国安全生产法》，应当设置安全生产管理机构或者配备专职安全生产管理人员的有（）。",
+    "options": [
+      "矿山企业",
+      "金属冶炼单位",
+      "建筑施工企业",
+      "建设单位"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 392,
+    "type": "多选题",
+    "question": "根据《浙江省农村供水管理办法》规定，农村供水工程的初步设计或者实施方案应当包括：（ ）",
+    "options": [
+      "水质化验设施",
+      "水质净化设施",
+      "消毒设施",
+      "安全防护设施"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 393,
+    "type": "多选题",
+    "question": "在农村供水管道及其附属设施的地面和地下安全保护范围内，不得从事下\n列活动:（）",
+    "options": [
+      "修建建筑物、构筑物",
+      "开沟挖渠或者挖坑取土",
+      "打桩或者顶进作业",
+      "危害供水设施安全的活动"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 394,
+    "type": "多选题",
+    "question": "农村供水单位有下列情形之一的，由水行政主管部门责令改正；逾期未改\n正的，可处 2000 元以上 2 万元以下的罚款。（）",
+    "options": [
+      "饮用水不符合国家规定的水质要求的",
+      "擅自停止供水",
+      "未履行停水通知义务",
+      "未按照规定检修供水设施，致使供水中断的"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 395,
+    "type": "多选题",
+    "question": "县级以上人民政府水行政、环境保护、卫生行政主管部门等行政机关，有\n下列情形之一的，由有权机关按照管理权限，对负有责任的主管人员和其他直接责任人员给予处分：（）",
+    "options": [
+      "未依法对农村供水水源定期进行监测的",
+      "未依法对农村供水工程的取水、制水、供水定期进行卫生监测的",
+      "违反本办法规定收取培训费用的",
+      "未依法履行监督管理职责，致使农村供水工程不能正常运行，造成严重后\n果"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 396,
+    "type": "多选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业健康管理的主要内容包括（ ）。",
+    "options": [
+      "宣传教育",
+      "职业健康调查",
+      "健康监护",
+      "开展卫生监督"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 397,
+    "type": "多选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业病防治工作坚持预防为主、防治结合的方针，建立\n（ ）的机制，实行分类管理、综合治理。",
+    "options": [
+      "用人单位负责、行政机关监管",
+      "行业自律、职工参与",
+      "社会监督",
+      "员工监督、工会参与"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 398,
+    "type": "多选题",
+    "question": "《中华人民共和国职业病防治法》规定，建设项目的职业病防护设施所需费用应当纳入建设项目\n工程预算，并与主体工程（ ）。",
+    "options": [
+      "同时设计",
+      "同时施工",
+      "同时验收",
+      "同时投入生产和使用"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 399,
+    "type": "多选题",
+    "question": "《中华人民共和国职业病防治法》所称职业病，是指企业、事业单位和个体经济组织等用人单位\n的劳动者在职业活动中，（ ）而引起的疾病。",
+    "options": [
+      "因接触粉尘",
+      "因疲劳工作",
+      "因接触其他有毒、有害物质等因素",
+      "因接触放射性物质"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 400,
+    "type": "多选题",
+    "question": "《中华人民共和国职业病防治法》规定，用人单位与劳动者订立劳动合同时，应当将工作过程\n中可能产生的（ ）如实告知劳动者，并在劳动合同中写明，不得隐瞒或者欺骗。",
+    "options": [
+      "职业病危害",
+      "职业病危害后果",
+      "职业病防护措施",
+      "职业病待遇"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 401,
+    "type": "多选题",
+    "question": "根据《中华人民共和国职业病防治法》，职业健康监护档案应当包括（ ）。",
+    "options": [
+      "劳动者的职业史",
+      "职业病危害接触史",
+      "劳动者的家族遗传史",
+      "职业健康检查结果"
+    ],
+    "answer": "A|B|D",
+    "originalAnswer": "A|B|D",
+    "convertedAnswer": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": 402,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定（）的消防工作，尤其主管单位监督管理。",
+    "options": [
+      "人民解放军各单位",
+      "核电厂",
+      "海上石油天然气设施",
+      "矿井地下部分"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 403,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定，任何单位、个人不得 （） 。",
+    "options": [
+      "损坏、挪用或者擅自拆除、停用消防设施、器材",
+      "埋压、圈占、遮挡消火栓或者占有防火间距",
+      "占用、堵塞、封闭疏散通道、安全出口、消防车通道",
+      "阻拦报警"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 404,
+    "type": "多选题",
+    "question": "机关、团体、企业、事业单位应当依法履行下列 （ ） 消防安全职责。",
+    "options": [
+      "制定消防安全制度",
+      "组织防火检查",
+      "落实消防安全责任制",
+      "建立消防档案"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 405,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， （） 必须持证上岗。",
+    "options": [
+      "电焊作业人员 ",
+      "气焊作业人员",
+      "油漆工",
+      "消防安全管理人"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 406,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， （ ） 应当建立专职消防队，承担本单位的火灾扑救工作。",
+    "options": [
+      "大型核设施单位、大型发电厂、民用机场、主要港口",
+      "生产、储存易燃易爆危险品的大型企业",
+      "储存可燃的重要物资的大型仓库、基地",
+      "火灾危险性较大、距离公安消防队较远的其他大型企\n业"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 407,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， 火灾现场总指挥根据扑救火灾的需要，有权决定下列事项 （ ） 。",
+    "options": [
+      "使用各种水源",
+      "利用临近建筑物和有关设施",
+      "调动供水、供电、供气、通信、医疗救护、交通运输、环境保护等有关单位协助灭火救援",
+      "为了抢救人员和重要物资，防止火势蔓延，拆除火灾破损毗邻火灾现场的建筑物、构筑物或者设施等"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 408,
+    "type": "多选题",
+    "question": "违反《中华人民共和国消防法》规定，有下列行为 （ ） ，尚不构成犯罪的，处十日以上十五日以下拘留，可以并处五百元以下罚款;情节较轻的，处警告或者五百元以下罚款。",
+    "options": [
+      "违反消防安全规定，冒险作业",
+      "擅自拆封或者使用被公安机关消防机构查封的场所、部位",
+      "在火灾发生后阻拦报警，或者负有报告职责的人员不及时报警",
+      "破坏火灾现场"
+    ],
+    "answer": "B|C|D",
+    "originalAnswer": "B|C|D",
+    "convertedAnswer": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 409,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， 下列 （ ） 属于消防设\n施。",
+    "options": [
+      "火灾自动报警系统",
+      "防烟排烟系统",
+      "消防栓系统",
+      "应急广播和应急照明、安全疏散设施"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 410,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， （） 不得用于与消防和应急救援工作无关的事项。",
+    "options": [
+      "消防车",
+      "消防艇",
+      "消防器材、装备和设施",
+      "消防办公产品"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 411,
+    "type": "多选题",
+    "question": "《中华人民共和国消防法》规定， （ ） 等单位依法对建设工程的消防设计、施工质量负责。",
+    "options": [
+      "建设单位",
+      "设计单位",
+      "施工单位",
+      "工程监理单位"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 412,
+    "type": "多选题",
+    "question": "消防安全重点单位除应履行《中华人民共和国消防法》第十六条规定的职责外，还应当（）",
+    "options": [
+      "确定消防安全管理人，组织实施本单位的消防安全管理工作",
+      "建立消防档案，确定消防安全重点部位，设置防火标志，实行严格管理",
+      "实行每日防火巡查，并建立巡查记录",
+      "对职工进行岗前消防安全培训，定期组织消防安全培训和消防演练"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 413,
+    "type": "多选题",
+    "question": "根据《消防法》，消防队接到火警后，应当（）",
+    "options": [
+      "立即赶赴火灾现场",
+      "救助遇险人员",
+      "排除险情",
+      "扑灭火灾"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 414,
+    "type": "多选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备发生事故，应当迅速采取有效措施，（ ）措施。",
+    "options": [
+      "组织抢救",
+      "防止事故扩大",
+      "减少人员伤亡 ",
+      "减少财产损失"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 415,
+    "type": "多选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位应当建立特种设备安全技术档案，应包括哪些文件。（ ）",
+    "options": [
+      "设计文件 ",
+      "产品合格证 ",
+      "使用维护说明书   ",
+      "安装技术文件"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 416,
+    "type": "多选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备使用单位应当建立特种设备安全技术档案，应包括（ ）记录。",
+    "options": [
+      "故障",
+      "定期检验",
+      "人员分配",
+      "事故"
+    ],
+    "answer": "A|B|C",
+    "originalAnswer": "A|B|C",
+    "convertedAnswer": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": 417,
+    "type": "多选题",
+    "question": "《中华人民共和国特种设备安全法》规定，特种设备发生事故，应当迅速采取有效措施，（A、B、C、D）措施。",
+    "options": [
+      "组织抢救  ",
+      "防止事故扩大 ",
+      "减少人员伤亡",
+      "减少财产损失"
+    ],
+    "answer": "A|B|C|D",
+    "originalAnswer": "A|B|C|D",
+    "convertedAnswer": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": 418,
+    "type": "多选题",
+    "question": "69、《中华人民共和国特种设备安全法》规定，特种设备（ ），或者（ ），特种设备使用单位应当依法履行报废义务，采取必要措施解除该特种设备的使用功能，并向原登记的负责特种设备安全监督管理的部门办理使用登记证书注销手续。",
+    "options": [
+      "出现过多次事故的",
+      "超过检验周期的 ",
+      "存在严重事故隐患，无改造、修理价值",
+      "达到安全技术规范规定的其他报废条件的"
+    ],
+    "answer": "C|D",
+    "originalAnswer": "C|D",
+    "convertedAnswer": [
+      2,
+      3
+    ]
+  }
+];
+
+        let currentQuizSet = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let answered = false;
+        let showAnswerMode = false;
+        let userSelections = [];
+        let totalQuestions = 10; // 默认10道
+
+        // 初始化页面
+        function init() {
+            document.getElementById('total-count').textContent = totalQuestions;
+            document.querySelector('#question-count').value = totalQuestions;
+            updateButtonStates();
+        }
+
+        // 生成随机题集
+        function generateRandomSet(count) {
+            const shuffled = [...questions].sort(() => Math.random() - 0.5);
+            return shuffled.slice(0, count);
+        }
+
+        // 开始测试
+        function startTest() {
+            totalQuestions = parseInt(document.getElementById('question-count').value);
+            currentQuizSet = generateRandomSet(totalQuestions);
+            currentQuestionIndex = 0;
+            score = 0;
+            answered = false;
+            showAnswerMode = false;
+            userSelections = [];
+            document.getElementById('score').textContent = `得分: ${score}`;
+            loadQuestion(currentQuestionIndex);
+            updateButtonStates();
+        }
+
+        // 重置测试
+        function resetTest() {
+            totalQuestions = parseInt(document.getElementById('question-count').value);
+            document.getElementById('total-count').textContent = totalQuestions;
+            updateButtonStates();
+        }
+
+        // 更新按钮状态
+        function updateButtonStates() {
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            
+            prevBtn.disabled = currentQuestionIndex === 0 || !currentQuizSet.length;
+            nextBtn.disabled = currentQuestionIndex >= currentQuizSet.length - 1 || !currentQuizSet.length;
+        }
+
+        // 加载题目
+        function loadQuestion(index) {
+            if (!currentQuizSet || index >= currentQuizSet.length) return;
+            
+            const q = currentQuizSet[index];
+            document.getElementById('current-index').textContent = index + 1;
+            document.getElementById('question-text').textContent = q.question;
+            document.getElementById('result-message').style.display = 'none';
+            answered = false;
+            userSelections = [];
+
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            q.options.forEach((option, i) => {
+                const button = document.createElement('button');
+                button.className = 'option-btn';
+                button.textContent = `${String.fromCharCode(65 + i)}. ${option}`;
+                button.dataset.index = i;
+
+                if (q.type === '多选题') {
+                    button.addEventListener('click', () => handleMultipleChoice(i));
+                } else {
+                    button.addEventListener('click', () => handleSingleChoice(i));
+                }
+
+                optionsContainer.appendChild(button);
+            });
+            
+            updateButtonStates();
+        }
+
+        // 处理单选题/判断题
+        function handleSingleChoice(selectedIndex) {
+            if (answered) return;
+
+            const q = currentQuizSet[currentQuestionIndex];
+            const buttons = document.querySelectorAll('.option-btn');
+            const resultMessage = document.getElementById('result-message');
+
+            // 重置所有样式
+            buttons.forEach(btn => {
+                btn.classList.remove('selected', 'correct-answer', 'wrong-answer');
+            });
+
+            // 标记选中项
+            buttons[selectedIndex].classList.add('selected');
+
+            // 检查答案
+            const isCorrect = q.convertedAnswer[0] === selectedIndex;
+
+            if (isCorrect) {
+                buttons[selectedIndex].classList.add('correct-answer');
+                score++;
+                resultMessage.textContent = '回答正确！';
+                resultMessage.className = 'result-message success';
+            } else {
+                buttons[selectedIndex].classList.add('wrong-answer');
+                buttons[q.convertedAnswer[0]].classList.add('correct-answer');
+                resultMessage.textContent = `回答错误！正确答案是: ${q.options[q.convertedAnswer[0]]}`;
+                resultMessage.className = 'result-message error';
+            }
+
+            resultMessage.style.display = 'block';
+            answered = true;
+            document.getElementById('score').textContent = `得分: ${score}`;
+            updateButtonStates();
+        }
+
+        // 处理多选题
+        function handleMultipleChoice(selectedIndex) {
+            const q = currentQuizSet[currentQuestionIndex];
+            const buttons = document.querySelectorAll('.option-btn');
+            const resultMessage = document.getElementById('result-message');
+
+            // 切换选中状态
+            const indexInArray = userSelections.indexOf(selectedIndex);
+            if (indexInArray === -1) {
+                userSelections.push(selectedIndex);
+                buttons[selectedIndex].classList.add('selected');
+            } else {
+                userSelections.splice(indexInArray, 1);
+                buttons[selectedIndex].classList.remove('selected');
+            }
+
+            // 清空之前的结果
+            resultMessage.style.display = 'none';
+            buttons.forEach(btn => {
+                btn.classList.remove('correct-answer', 'wrong-answer');
+            });
+        }
+
+        // 确定答案（主要用于多选题）
+        function confirmAnswer() {
+            const q = currentQuizSet[currentQuestionIndex];
+            const buttons = document.querySelectorAll('.option-btn');
+            const resultMessage = document.getElementById('result-message');
+            
+            if (userSelections.length === 0 && q.type === '多选题') {
+                resultMessage.textContent = '请至少选择一个选项！';
+                resultMessage.className = 'result-message error';
+                resultMessage.style.display = 'block';
+                return;
+            }
+
+            // 检查答案
+            const isFullyCorrect = userSelections.sort().toString() === q.convertedAnswer.sort().toString();
+
+            if (isFullyCorrect) {
+                // 全部正确
+                userSelections.forEach(idx => {
+                    buttons[idx].classList.add('correct-answer');
+                });
+                score++;
+                resultMessage.textContent = '回答正确！';
+                resultMessage.className = 'result-message success';
+            } else {
+                // 部分正确或错误
+                userSelections.forEach(idx => {
+                    const isCorrect = q.convertedAnswer.includes(idx);
+                    buttons[idx].classList.add(isCorrect ? 'correct-answer' : 'wrong-answer');
+                });
+                
+                // 显示正确答案
+                q.convertedAnswer.forEach(idx => {
+                    if (!userSelections.includes(idx)) {
+                        buttons[idx].classList.add('correct-answer');
+                    }
+                });
+                
+                resultMessage.textContent = `回答错误！正确答案是: ${q.convertedAnswer.map(i => q.options[i]).join(', ')}`;
+                resultMessage.className = 'result-message error';
+            }
+
+            resultMessage.style.display = 'block';
+            answered = true;
+            document.getElementById('score').textContent = `得分: ${score}`;
+            updateButtonStates();
+        }
+
+        // 上一题
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion(currentQuestionIndex);
+                updateButtonStates();
+            }
+        }
+
+        // 下一题
+        function nextQuestion() {
+            if (currentQuestionIndex < currentQuizSet.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion(currentQuestionIndex);
+                updateButtonStates();
+            } else {
+                alert(`测试完成！最终得分：${score}/${totalQuestions}`);
+                currentQuestionIndex = 0;
+                startTest(); // 重新开始
+            }
+        }
+
+        // 切换答案显示模式
+        function toggleAnswer() {
+            showAnswerMode = !showAnswerMode;
+            const container = document.getElementById('options-container');
+            const q = currentQuizSet[currentQuestionIndex];
+            const buttons = document.querySelectorAll('.option-btn');
+
+            if (showAnswerMode) {
+                container.classList.add('show-answer');
+                buttons.forEach((btn, i) => {
+                    btn.classList.remove('selected', 'correct-answer', 'wrong-answer');
+                    if (q.convertedAnswer.includes(i)) {
+                        btn.classList.add('correct-answer');
+                    } else {
+                        btn.classList.add('wrong-answer');
+                    }
+                });
+            } else {
+                container.classList.remove('show-answer');
+                loadQuestion(currentQuestionIndex);
+            }
+            updateButtonStates();
+        }
+
+        // 启动应用
+        init();
+    </script>
+</body>
+</html>
